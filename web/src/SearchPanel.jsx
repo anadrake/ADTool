@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from './api.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
@@ -84,7 +84,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
       )}
       <div className="feed" ref={feed}>
         <div className="masonry" ref={tiles}>
-          {intoColumns(images, columns).map((column, i) => (
+          {columns > 0 && intoColumns(images, columns).map((column, i) => (
             <div key={i}>
               {column.map((image, row) => (
                 <Tile
@@ -211,11 +211,16 @@ export function intoColumns(images, count) {
   return columns.map((c) => c.images);
 }
 
-/** Wide searches start with larger images, as in the design. */
+/** Wide searches start with larger images, as in the design. 0 until the width is known, so that no image is ever put in the wrong place first. */
 function useColumns(ref, scale) {
-  const [count, setCount] = useState(2);
-  useEffect(() => {
-    const watch = new ResizeObserver(([{ contentRect: { width } }]) => setCount(Math.max(1, Math.round(width / ((width > 500 ? 230 : 154) * scale)))));
+  const [count, setCount] = useState(0);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const width = ref.current.clientWidth;
+      setCount(Math.max(1, Math.round(width / ((width > 500 ? 230 : 154) * scale))));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
     watch.observe(ref.current);
     return () => watch.disconnect();
   }, [ref, scale]);

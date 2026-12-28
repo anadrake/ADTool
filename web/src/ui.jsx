@@ -112,6 +112,8 @@ export function Picture({ image, large, ...rest }) {
 }
 
 const shown = new Set();
+/** For things that were there before the page showed them, such as those of a saved project. They don't animate in. */
+export const alreadyShown = (ids) => ids.forEach((id) => shown.add(id));
 /** True the first time something is on screen, so it can animate in then and not each time it is drawn again. */
 export function useFirst(id) {
   const [first] = useState(() => !shown.has(id));

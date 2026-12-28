@@ -12,13 +12,20 @@ import { Preview } from './Preview.jsx';
 import { bringBack, fillSearch, givesStyle, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
+import { alreadyShown } from './ui.jsx';
 
 const SCALE = 'adtool-image-size';
 const WIDTHS = 'adtool-panel-widths';
 const isBusy = (runs) => runs.some((r) => r.images.some((i) => i.status === 'working'));
 
 export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, onOpenProject, onHome }) {
-  const [project, setProject] = useState(initial);
+  const [project, setProject] = useState(() => {
+    alreadyShown([
+      ...initial.searches.flatMap((s) => s.results.map((i) => `${s.id} ${i.id}`)),
+      ...initial.boxes.flatMap((b) => [b.id, ...(b.images ?? []).map((i) => `${b.id} ${i.id}`)]),
+    ]);
+    return initial;
+  });
   const [open, setOpen] = useState(() => (isBlank(initial) ? BLANK : START));
   const [left, setLeft] = useState(null);
   const [credits, setCredits] = useState(null);
