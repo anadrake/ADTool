@@ -55,14 +55,14 @@ export function Ink({ ink, ...rest }) {
 const lessInk = (ink) => ink.slice(0, Math.max(0, ink.lastIndexOf('M')));
 
 /**
- * Undo and redo for one drawing, `{ ink, picture }`. Command + Z works after a press inside `area`, until a press outside it.
+ * Undo and redo for one drawing, `{ ink, picture }`, or one palette, `{ colors, name }`. Command + Z works after a press inside `area`, until a press outside it.
  * A drawing from an earlier visit has no steps yet, so its lines come off one by one.
  */
 export function useSteps(drawing, onChange) {
   const [steps, setSteps] = useState({ past: [], future: [] });
   const area = useRef(null);
   const latest = useRef();
-  const isNow = (d) => (d.ink ?? '') === (drawing.ink ?? '') && d.picture?.id === drawing.picture?.id;
+  const isNow = (d) => (d.ink ?? '') === (drawing.ink ?? '') && d.picture?.id === drawing.picture?.id && `${d.colors}` === `${drawing.colors}`;
   // The canvas has its own Undo, which can already have taken a step back.
   const past = steps.past.slice(0, steps.past.findLastIndex((d) => !isNow(d)) + 1);
   const back = past.at(-1) ?? (drawing.ink ? { ...drawing, ink: lessInk(drawing.ink) } : null);
@@ -89,7 +89,7 @@ export function useSteps(drawing, onChange) {
     const press = (e) => { active = Boolean(area.current?.contains(e.target)); };
     const key = (e) => {
       if (!active || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
-      if (e.target.closest?.('textarea, input:not([type=file])')) return;
+      if (e.target.closest?.('textarea, input:not([type=file], [type=range])')) return;
       e.preventDefault();
       latest.current[e.shiftKey ? 'redo' : 'undo']();
     };

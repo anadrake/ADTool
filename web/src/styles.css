@@ -116,8 +116,8 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 [data-look=dark]:has(> .nav) > .nav { --ct: #4f4d56; --ct-hover: #5b5963; }
 [data-look=dark]:has(> .nav) :is(.box, .sources .menu, .settings section, .image-search, .searches > .library, .working, .large) { --ct: #3b3942; --ct-hover: #4b4952; }
 /* The Add strip and the bottom bar are solid, so their controls are too. */
-[data-look=light] :is(.strip, .controls, .summary, .use-menu) { --quiet: #55564f; --ct: #eceaf1; --ct-hover: #dfdbe9; }
-[data-look=dark] :is(.strip, .controls, .summary, .use-menu) { --quiet: #d2cfda; --ct: #35333b; --ct-hover: #4b4952; --panel: var(--bar); }
+[data-look=light] :is(.strip, .controls, .summary, .use-menu, .picker-menu) { --quiet: #55564f; --ct: #eceaf1; --ct-hover: #dfdbe9; }
+[data-look=dark] :is(.strip, .controls, .summary, .use-menu, .picker-menu) { --quiet: #d2cfda; --ct: #35333b; --ct-hover: #4b4952; --panel: var(--bar); }
 [data-look] :is(.panel-button, .round:not(.remove, .clear)) { box-shadow: var(--lift); }
 [data-look] .menu { backdrop-filter: var(--glass); }
 /* This one opens over pictures, so it is less see-through. */
@@ -357,6 +357,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
   .strip button, .strip label { gap: 2px; height: 46px; }
   .strip svg { width: 18px; height: 18px; }
 }
+@media (max-height: 640px) { .strip button, .strip label { height: 38px; } }
 @media (max-height: 530px) {
   .strip { width: 98px; font-size: 13px; }
   .strip button, .strip label { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; height: 34px; padding: 0 10px; }
@@ -376,7 +377,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .use b { overflow: hidden; text-overflow: ellipsis; }
 .use svg { flex: none; transition: rotate .38s var(--quick); }
 .use[aria-expanded=true] svg { rotate: 180deg; }
-.react-flow__node:has(.use-menu) { z-index: 1000 !important; }
+.react-flow__node:has(.use-menu, .picker-menu) { z-index: 1000 !important; }
 .box.one { width: 188px; }
 .box.one h2 { font-size: 20px; white-space: nowrap; }
 .box.one ul { display: block; }
@@ -393,6 +394,54 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .box li .round { width: 26px; height: 26px; background: rgb(9 7 13 / .88); color: #fff; }
 .box textarea { display: block; width: 100%; height: 106px; margin-top: 6px; padding: 12px 13px; border: 0; border-radius: 10px; background: var(--ct); font-size: 17px; resize: vertical; }
 .box textarea:focus { background: var(--ct-hover); }
+
+/* A palette: its colors side by side, and the picker */
+.box.palette { width: 270px; padding-bottom: 12px; }
+.box.palette h2 { overflow: hidden; font-size: 20px; white-space: nowrap; }
+.strips { display: flex; height: 96px; margin-top: 6px; border-radius: 10px; overflow: hidden; background: var(--ct); }
+.strips button { flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 100%; }
+.strips i { width: 10px; height: 10px; border-radius: 99px; background: currentColor; opacity: 0; scale: .3; transition: opacity .2s, scale .38s var(--quick); }
+.strips [aria-pressed=true] i { opacity: 1; scale: 1; }
+.strips button:focus-visible { outline-offset: -3px; }
+.strips .more-colors { flex: 0 0 40px; }
+.strips .more-colors:hover { background: var(--ct-hover); }
+.strips .more-colors:first-child { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.strips-note { height: 20px; margin-top: 8px; color: var(--quiet); font-size: 14px; line-height: 20px; }
+.strips-note b { color: var(--fg); }
+.picker { font-size: 14px; font-weight: 600; }
+.picker-tabs { position: relative; --thumb: var(--ct-hover); display: flex; gap: 4px; margin-bottom: 10px; }
+.picker-tabs button { position: relative; flex: 1; height: 36px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.picker-tabs button[aria-pressed=false]:hover { background: var(--ct); }
+.field { position: relative; height: 136px; border-radius: 10px; background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), hsl(var(--hue) 100% 50%); cursor: crosshair; touch-action: none; }
+.field i { position: absolute; width: 20px; height: 20px; margin: -10px; border: 3px solid #fff; border-radius: 99px; box-shadow: 0 1px 5px rgb(0 0 0 / .45); pointer-events: none; }
+.picker .hue { display: block; width: 100%; height: 16px; margin: 12px 0; border-radius: 999px; background: linear-gradient(90deg, red, #ff0, #0f0, #0ff, #00f, #f0f, red); appearance: none; cursor: pointer; }
+.hue::-webkit-slider-thumb { width: 22px; height: 22px; border-radius: 99px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .45); appearance: none; }
+.hue::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
+.picker .code { display: block; width: 100%; height: 38px; padding: 0 11px; border-radius: 10px; background: var(--ct); font-weight: 500; }
+.picker footer { display: flex; gap: 6px; margin-top: 8px; }
+.picker footer button { width: 38px; height: 38px; border-radius: 999px; background: var(--ct); font-weight: 600; box-shadow: none; }
+.picker footer button:first-child { flex: 1; }
+.picker footer button:hover:enabled { background: var(--ct-hover); }
+.picker footer button:disabled { opacity: .42; }
+.picker-menu .strips { height: 34px; margin: 0 0 8px; }
+.picker-menu .strips .more-colors { flex-basis: 34px; font-size: 14px; }
+.picker-menu .strips-note { display: none; }
+.picker-menu[data-side=under] .picker-tabs { margin-bottom: 8px; }
+.picker-menu[data-side=under] .field { height: 94px; }
+.saved-palettes { max-height: 306px; overflow: hidden auto; scrollbar-width: thin; }
+.saved-palettes button { display: block; width: 100%; padding: 8px; border-radius: 12px; font-weight: 600; text-align: left; }
+.saved-palettes button:hover { background: var(--ct); }
+.saved-palettes .swatches { height: 30px; margin-top: 6px; }
+.saved-palettes p { padding: 10px 8px 12px; font-weight: 500; line-height: 1.4; }
+.swatches { display: flex; height: 64px; overflow: hidden; border-radius: 8px; }
+.swatches i { flex: 1; }
+.summary .swatches { gap: 0; width: 134px; height: 42px; }
+.summary .swatches i { width: auto; height: auto; border-radius: 0; background: none; }
+.shelf .swatches { margin: 8px 8px 0; }
+.making-palette { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.making-palette .strips { height: 150px; border-radius: 12px; }
+.making-palette .picker { margin-top: 12px; }
+.making-palette .field { height: 180px; border-radius: 12px; }
 
 /* Generate */
 .generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; }
@@ -514,6 +563,7 @@ button.quiet:disabled { opacity: .5; }
 .add-to .menu button { display: block; width: 100%; height: 38px; padding: 0 12px; border-radius: 10px; font-weight: 600; text-align: left; }
 .add-to .menu button:hover { background: var(--ct); }
 .tabs { flex: none; display: flex; flex-wrap: wrap; gap: 2px; }
+.library .tabs button { padding: 0 12px; }
 .tabs button { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 600; }
 .tabs button:hover { background: var(--ct); }
 .shelves { flex: 1; min-height: 0; margin-top: 14px; padding-bottom: 24px; overflow: hidden auto; scrollbar-width: none; }
@@ -629,6 +679,11 @@ button.quiet:disabled { opacity: .5; }
 @keyframes appear { from { opacity: 0; } }
 :root { interpolate-size: allow-keywords; }
 button, .strip label, .bar .accent, .query, input, textarea, .round { transition: background-color .16s, color .16s, opacity .16s, scale .5s var(--bouncy); }
+.strips button { transition: flex-grow .38s var(--quick), background-color .16s; }
+.strips button:not(.more-colors):hover { flex-grow: 1.45; }
+.strips button:active:not(:disabled) { scale: 1; }
+.strips .new { animation: widen .38s var(--quick); }
+@keyframes widen { from { flex-grow: .001; } }
 button:active:not(:disabled, .open, .folded, .ways button), a.round:active { scale: .94; transition-duration: .16s, .16s, .16s, .12s; }
 
 /* Menus and pop-ups grow out of their button, and go back into it. */
@@ -644,9 +699,11 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .image-search::backdrop, .preview::backdrop { transition: opacity .3s; }
 :is(.image-search, .preview)[data-leaving]::backdrop { opacity: 0; }
 @starting-style { .image-search::backdrop, .preview::backdrop { opacity: 0; } }
-.box .use-menu { left: calc(100% + 8px); width: 224px; padding: 6px; background: var(--bar); backdrop-filter: none; cursor: default; transform-origin: 0 var(--from); transition: opacity .18s, scale .38s var(--quick), translate .38s var(--quick); }
-.box .use-menu[data-side=left] { right: calc(100% + 8px); left: auto; transform-origin: 100% var(--from); }
-.box .use-menu[data-side=under] { transform-origin: 40px var(--from); }
+.box .picker-menu { width: 272px; padding: 10px; }
+.box .use-menu { width: 224px; padding: 6px; }
+.box :is(.use-menu, .picker-menu) { left: calc(100% + 8px); background: var(--bar); backdrop-filter: none; cursor: default; transform-origin: 0 var(--from); transition: opacity .18s, scale .38s var(--quick), translate .38s var(--quick); }
+.box :is(.use-menu, .picker-menu)[data-side=left] { right: calc(100% + 8px); left: auto; transform-origin: 100% var(--from); }
+.box :is(.use-menu, .picker-menu)[data-side=under] { transform-origin: 40px var(--from); }
 .use-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 5px 9px; border-radius: 10px; font-size: 15px; font-weight: 600; text-align: left; }
 .use-menu button:hover { background: var(--ct); }
 .use-menu button:hover i { background: var(--ct-hover); }
@@ -658,7 +715,7 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .settings section, .more-menu .menu, .add-to .menu { transform-origin: calc(100% - 20px) 0; }
 .sources .menu { transform-origin: 40px 0; }
 .tabs, .follow > div, .looks { position: relative; }
-.tabs button, .follow > div button, .looks button { position: relative; transition: background-color .16s, color .2s, scale .5s var(--bouncy); }
+.tabs button, .follow > div button, .looks button, .picker-tabs button { position: relative; transition: background-color .16s, color .2s, scale .5s var(--bouncy); }
 .thumb { position: absolute; top: 0; left: 0; border-radius: 999px; background: var(--thumb, var(--main)); transition: translate .42s var(--quick), width .42s var(--quick), height .42s var(--quick), background-color .2s; }
 .tabs { --thumb: var(--chosen); }
 .start .tabs { --thumb: var(--picked); }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import { Presence, Thumb, useGlide } from './motion.jsx';
+import { Picker, Strips, Swatches } from './Palette.jsx';
 import { isSketch, keyOf, kindOf, nameOfBox } from './project.js';
 import { Ink, SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, carryBox, hide, Icon, Picture, RemoveButton, useDismiss, when } from './ui.jsx';
@@ -9,6 +10,7 @@ const KINDS = [
   { id: 'projects', label: 'Projects', first: 3, empty: 'Your projects show up here.' },
   { id: 'searches', label: 'Searches', first: 3, empty: 'Save a group of images with the bookmark in its corner on the canvas.' },
   { id: 'prompts', label: 'Prompts', first: 2, empty: 'Save a prompt with the bookmark in its corner on the canvas.' },
+  { id: 'palettes', label: 'Palettes', first: 3, empty: 'Save a color palette with the bookmark in its corner on the canvas.' },
   { id: 'sketches', label: 'Sketches', first: 3, empty: 'Save a sketch with the bookmark in its corner on the canvas.' },
   { id: 'images', label: 'Images', first: 4, empty: 'Add your own images, or save one with its bookmark.' },
 ];
@@ -63,7 +65,7 @@ export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...r
   const [problem, setProblem] = useState('');
   const files = useRef(null);
   const choose = () => files.current.click();
-  const start = { projects: onHome, prompts: () => setMaking('prompts'), sketches: () => setMaking('sketches'), images: choose };
+  const start = { projects: onHome, prompts: () => setMaking('prompts'), palettes: () => setMaking('palettes'), sketches: () => setMaking('sketches'), images: choose };
 
   async function upload(list) {
     setProblem('');
@@ -98,7 +100,7 @@ function AddButton({ tab, start }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
   if (tab === 'searches') return null;
-  const names = { projects: 'New Project', prompts: 'New Prompt', sketches: 'New Sketch', images: 'Add Images' };
+  const names = { projects: 'New Project', prompts: 'New Prompt', palettes: 'New Palette', sketches: 'New Sketch', images: 'Add Images' };
   return (
     <div className="add-to" ref={box}>
       <button type="button" aria-expanded={tab === 'all' ? open : undefined} onClick={() => (tab === 'all' ? setOpen(!open) : start[tab]())}><Icon name="plus" size={14} weight={2.4} />{names[tab] ?? 'Add'}</button>
@@ -111,24 +113,32 @@ function AddButton({ tab, start }) {
   );
 }
 
+const NEW = { prompts: 'New Prompt', palettes: 'New Palette', sketches: 'New Sketch' };
+
 function Make({ kind, onSave, onBack, onClose, ...rest }) {
   const [text, setText] = useState('');
   const [ink, setInk] = useState('');
+  const [colors, setColors] = useState([]);
+  const [chosen, setChosen] = useState(-1);
   const sketch = kind === 'sketches';
-  const steps = useSteps({ ink }, (to) => setInk(to.ink));
+  const palette = kind === 'palettes';
+  const steps = useSteps(palette ? { colors } : { ink }, (to) => (palette ? setColors(to.colors) : setInk(to.ink)));
+  const made = sketch ? { name: 'Sketch', ink } : palette ? { name: 'Color Palette', colors } : { name: 'Prompt', text: text.trim() };
+  const at = Math.min(chosen, colors.length - 1);
   return (
     <section {...rest} ref={steps.area} className="library making" aria-label="Library">
       <header>
         <button type="button" className="round" aria-label="Back to the Library" title="Back" onClick={onBack}><Icon name="left" size={16} weight={2.4} /></button>
-        <h2>{sketch ? 'New Sketch' : 'New Prompt'}</h2>
+        <h2>{NEW[kind]}</h2>
         <button type="button" className="round shut-library" aria-label="Close the Library" title="Close" onClick={onClose}><Icon name="x" size={14} weight={2.2} /></button>
       </header>
       {sketch
         ? <SketchPad ink={ink} onInk={(to) => steps.set({ ink: to })} />
+        : palette ? <div className="making-palette"><Strips colors={colors} chosen={at} onChoose={setChosen} onMore={() => setChosen(-1)} /><Picker colors={colors} chosen={at} onChosen={setChosen} steps={steps} onLive={(to) => setColors(to.colors)} /></div>
         : <textarea autoFocus aria-label="Prompt" placeholder="Describe the image you want" value={text} onChange={(e) => setText(e.target.value)} />}
       <footer>
         {sketch && <StepButtons steps={steps} />}
-        <button type="button" className="accent" disabled={sketch ? !ink : !text.trim()} onClick={() => onSave(sketch ? { name: 'Sketch', ink } : { name: 'Prompt', text: text.trim() })}>Save to Library</button>
+        <button type="button" className="accent" disabled={!(sketch ? ink : palette ? colors.length : text.trim())} onClick={() => onSave(made)}>Save to Library</button>
       </footer>
     </section>
   );
@@ -210,6 +220,7 @@ function Item({ id, box, onPick, onRemove }) {
     <li data-key={id} draggable onDragStart={drag}>
       <button type="button" title={name} aria-label={`Use ${name}`} onClick={onPick}>
         {kind === 'searches' && <><span className="row">{box.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span><b>{name}</b></>}
+        {kind === 'palettes' && <><Swatches colors={box.colors} /><b>{name}</b></>}
         {kind === 'prompts' && <p>{box.text}</p>}
         {isSketch(box) && <span className="paper">{box.picture && <img src={box.picture.thumbUrl} alt="" draggable={false} />}<Ink ink={box.ink} /></span>}
         {kind === 'images' && <Picture image={box.images[0]} />}

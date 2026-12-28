@@ -40,8 +40,8 @@ export function GenerateBar({ settings, models, usage, recipe, boxes, busy, prob
         <Pick label="Images" shown={plural(settings.count)} options={COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
         <Pick label="Shape" shown={settings.shape} options={SHAPES} value={settings.shape} onPick={(shape) => onChange({ shape })} />
         <Pick label="Size" shown={settings.size} options={model?.sizes ?? SIZES} value={settings.size} onPick={(size) => onChange({ size })} />
-        <button type="button" className="accent" disabled={!boxes || busy} onClick={model?.connected ? onGenerate : onConnect}>
-          {boxes ? <>Generate<i>{boxes}</i></> : 'Add something first'}
+        <button type="button" className="accent" disabled={!recipe || busy} onClick={model?.connected ? onGenerate : onConnect}>
+          {recipe ? <>Generate<i>{boxes}</i></> : boxes ? 'Add a prompt or image' : 'Add something first'}
         </button>
       </div>
     </div>

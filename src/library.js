@@ -32,7 +32,7 @@ export function openLibrary(folder) {
     list,
 
     async add({ box, id = randomUUID(), savedAt = Date.now() }) {
-      const some = box?.images?.length || box?.ink || box?.picture || (typeof box?.text === 'string' && box.text.trim());
+      const some = box?.images?.length || box?.ink || box?.picture || box?.colors?.length || (typeof box?.text === 'string' && box.text.trim());
       if (!some) throw new SearchError('There is nothing in it to save', 400);
       const item = { id: String(id), savedAt: Number(savedAt), box };
       // One that comes back takes its old place.

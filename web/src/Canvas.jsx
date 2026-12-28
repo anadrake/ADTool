@@ -1,16 +1,17 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewport } from '@xyflow/react';
 import { addFiles, LIKE_HINT } from './api.js';
-import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
+import { addOwnImages, addPalette, addPrompt, addSketch, editBox, heightOf, isGroup, isPalette, isSketch, paletteOf, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
+import { Picker, Strips } from './Palette.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
 const nodeTypes = { box: Box };
-// Which box has its "Use for" menu open, and where the menu goes.
+// Which box has its menu open, and where the menu goes: "Use for" on images, and the picker on a palette.
 const UseMenu = createContext(null);
-const MENU = { width: 224, gap: 8 };
+const MENU = { gap: 8, use: 224, picker: 272 };
 // Leaves room for the Add strip and the top bar.
 const HOME = { x: 100, y: 84, zoom: 1 };
 
@@ -74,32 +75,35 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
     const added = project.boxes.find((b) => !known.current.has(b.id));
     known.current = new Set(project.boxes.map((b) => b.id));
     if (!added || folded) return;
+    // A new palette opens its picker once it is in place.
+    const ready = (wait) => isPalette(added) && !added.colors.length && setTimeout(() => openMenu(added.id), wait);
     const { width, height } = room();
     const { x, y, zoom } = flow.getViewport();
     const left = added.x * zoom + x;
     const top = added.y * zoom + y;
-    if (left >= HOME.x - 10 && top >= HOME.y - 14 && left + widthOf(added) * zoom <= width && top + heightOf(added) * zoom <= height - barRoom()) return;
+    if (left >= HOME.x - 10 && top >= HOME.y - 14 && left + widthOf(added) * zoom <= width && top + heightOf(added) * zoom <= height - barRoom()) return void ready(60);
+    ready(smooth.duration + 60);
     const all = framing(project.boxes);
     if (all.zoom >= 0.5) flow.setViewport(all, smooth);
     else flow.setCenter(added.x + widthOf(added) / 2, added.y + heightOf(added) / 2, { zoom, ...smooth });
   }, [project.boxes, flow]);
 
   const [use, setUse] = useState(null);
-  /** Opens the "Use for" menu beside its box, so the pictures stay in sight, or under the button when there is no room. */
-  function openUse(id) {
+  /** Opens the menu of a box beside it, so what is in it stays in sight, or under the button when there is no room. */
+  function openMenu(id) {
     const box = stage.current?.querySelector(`.box[data-id="${id}"]`);
     if (!box) return;
     const area = stage.current.getBoundingClientRect();
     const card = box.getBoundingClientRect();
-    const button = box.querySelector('.use').getBoundingClientRect();
-    const need = MENU.width + MENU.gap * 2;
+    const button = box.querySelector('.use, .strips').getBoundingClientRect();
+    const need = (box.matches('.palette') ? MENU.picker : MENU.use) + MENU.gap * 2;
     const strip = stage.current.querySelector('.strip').getBoundingClientRect().right;
     const side = area.right - card.right >= need ? 'right' : card.left - strip >= need ? 'left' : 'under';
     const left = side === 'under' ? Math.max(strip + MENU.gap, Math.min(button.left, area.right - need)) - card.left : 0;
     setUse({ id, side, left, top: side === 'under' ? button.bottom + 6 - card.top : 0, from: card.top - area.top, floor: area.height - barRoom() });
   }
   useEffect(() => {
-    const away = (e) => !e.target.closest?.('.use, .use-menu') && setUse(null);
+    const away = (e) => !e.target.closest?.('.use, .use-menu, .box.palette') && setUse(null);
     const key = (e) => e.key === 'Escape' && setUse(null);
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', key);
@@ -108,7 +112,15 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
       document.removeEventListener('keydown', key);
     };
   }, []);
-  const menu = { use, toggle: (id) => (use?.id === id ? setUse(null) : openUse(id)) };
+  const menu = { use, toggle: (id) => (use?.id === id ? setUse(null) : openMenu(id)), open: openMenu };
+  /** Color in the Add strip: a new palette, or the one that is there. */
+  function openColors() {
+    const palette = paletteOf(project);
+    if (!palette) return change((p) => addPalette(p));
+    if (stage.current.querySelector(`.box[data-id="${palette.id}"]`)) return openMenu(palette.id);
+    flow.setCenter(palette.x + widthOf(palette) / 2, palette.y + heightOf(palette) / 2, { zoom: flow.getZoom(), ...smooth });
+    return setTimeout(() => openMenu(palette.id), smooth.duration + 60);
+  }
 
   async function addPictures(files, place) {
     if (!files.length) return;
@@ -221,6 +233,7 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
         <button type="button" title="Search" onClick={onFindMore}><Icon name="search" size={20} />Search</button>
         <button type="button" title="Sketch" onClick={() => change((p) => addSketch(p))}><Icon name="pencil" size={20} />Sketch</button>
         <label title="Images"><Icon name="image" size={20} />Images<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { addPictures([...e.target.files]); e.target.value = ''; }} /></label>
+        <button type="button" title="Color" onClick={openColors}><Icon name="color" size={20} />Color</button>
         <button type="button" title="Library" aria-pressed={shelf} onClick={onLibrary}><Icon name="folder" size={20} />Library</button>
       </div>
       {children}
@@ -234,7 +247,8 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
   const images = useGlide();
   const group = isGroup(box);
   const sketch = isSketch(box);
-  const kind = sketch ? 'sketch' : !box.images ? 'prompt' : group ? 'images' : 'images one';
+  const palette = isPalette(box);
+  const kind = palette ? 'palette' : sketch ? 'sketch' : !box.images ? 'prompt' : group ? 'images' : 'images one';
   return (
     <section ref={size} className={`box ${kind} ${first ? 'new' : ''}`} data-id={box.id} aria-label={box.images && !group ? 'Added Image' : box.name}>
       <header>
@@ -242,7 +256,7 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
         {!group ? <h2>{box.images ? 'Added Image' : box.name}</h2> : (
           <input className="nodrag" aria-label="Name" value={box.name} onChange={(e) => update((p) => editBox(p, box.id, { name: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         )}
-        {(box.images || box.ink || box.picture || box.text?.trim()) && <SaveButton box={box} size={15} />}
+        {(box.images || box.ink || box.picture || box.colors?.length > 0 || box.text?.trim()) && <SaveButton box={box} size={15} />}
       </header>
       {box.images && <UseFor box={box} name={group ? box.name : 'this image'} onPick={(use) => change((p) => toggleUse(p, box.id, use))} />}
       {box.images ? (
@@ -254,7 +268,7 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
           </ul>
           {group && <button type="button" className="like nodrag" title={`For this whole group. ${LIKE_HINT}`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
         </>
-      ) : sketch ? <Sketch box={box} change={change} /> : (
+      ) : palette ? <Palette box={box} change={change} update={update} /> : sketch ? <Sketch box={box} change={change} /> : (
         <textarea className="nodrag nowheel" aria-label="Prompt" placeholder="Describe the image you want" value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />
       )}
     </section>
@@ -276,21 +290,49 @@ function UseFor({ box, name, onPick }) {
   );
 }
 
-function UseChoices({ box, name, place, onPick }) {
-  // Never smaller than on the page, however far the canvas is zoomed out.
-  const { zoom } = useViewport();
-  const list = useRef(null);
-  const [up, setUp] = useState(0);
-  const uses = usesOf(box);
-  useLayoutEffect(() => {
-    const height = list.current.offsetHeight;
-    setUp(Math.max(0, Math.min(place.from + place.top + height - place.floor, place.from + place.top - 60)));
-  }, [place]);
+/** Colors for the whole picture, chosen by hand or from the Library. */
+function Palette({ box, change, update }) {
+  const { use, toggle, open } = useContext(UseMenu);
+  const [chosen, setChosen] = useState(-1);
+  const opened = use?.id === box.id;
+  const at = Math.min(chosen, box.colors.length - 1);
+  const steps = useSteps({ colors: box.colors, name: box.name }, (to) => change((p) => editBox(p, box.id, to)));
+  const choose = (i) => {
+    // A second press on the same color closes it.
+    if (!opened || at === i) toggle(box.id);
+    setChosen(i);
+  };
   return (
-    <div
-      ref={list} className="menu use-menu nodrag" role="group" aria-label={`Use ${name} for`} data-side={place.side}
-      style={{ zoom: 1 / zoom, top: place.top - up, left: place.side === 'under' ? place.left : undefined, '--from': `${place.side === 'under' ? up : up + 60}px` }}
-    >
+    <div ref={steps.area}>
+      <Strips colors={box.colors} chosen={opened ? at : -1} onChoose={choose} onMore={() => { setChosen(-1); if (!opened) open(box.id); }} />
+      <Presence when={opened}><PalettePicker place={use} onChoose={choose} colors={box.colors} chosen={at} onChosen={setChosen} steps={steps} onLive={(to) => update((p) => editBox(p, box.id, to))} /></Presence>
+    </div>
+  );
+}
+
+/** Without room beside the palette the picker lies over it, and then shows the colors itself. */
+const PalettePicker = ({ place, onChoose, inert, 'data-leaving': leaving, ...rest }) => {
+  const menu = useBeside(place);
+  return <div {...menu} className="menu picker-menu nodrag" role="dialog" aria-label="Colors" inert={inert} data-leaving={leaving}>{place.side === 'under' && <Strips colors={rest.colors} chosen={rest.chosen} onChoose={onChoose} onMore={() => rest.onChosen(-1)} />}<Picker library {...rest} /></div>;
+};
+
+/** Where a menu beside a box goes: up a little if it would reach the Generate bar, and never smaller than on the page, however far the canvas is zoomed out. */
+function useBeside(at) {
+  const { zoom } = useViewport();
+  const ref = useRef(null);
+  const [up, setUp] = useState(0);
+  useLayoutEffect(() => {
+    const height = ref.current.offsetHeight;
+    setUp(Math.max(0, Math.min(at.from + at.top + height - at.floor, at.from + at.top - 60)));
+  }, [at]);
+  return { ref, 'data-side': at.side, style: { zoom: 1 / zoom, top: at.top - up, left: at.side === 'under' ? at.left : undefined, '--from': `${at.side === 'under' ? up : up + 60}px` } };
+}
+
+function UseChoices({ box, name, place, onPick, inert, 'data-leaving': leaving }) {
+  const menu = useBeside(place);
+  const uses = usesOf(box);
+  return (
+    <div {...menu} className="menu use-menu nodrag" role="group" aria-label={`Use ${name} for`} inert={inert} data-leaving={leaving}>
       {USES.map(({ id, label }) => (
         <button key={id} type="button" aria-pressed={uses.includes(id)} onClick={() => onPick(id)}>
           <Icon name={id} size={19} />

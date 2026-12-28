@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from './api.js';
 import { LIKE_WAIT } from './ask.js';
+import { Swatches } from './Palette.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
-import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
+import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
@@ -193,7 +194,7 @@ function Summary({ project, onStart, ...rest }) {
       {boxes.slice(0, 4).map((b) => (
         <div key={b.id}>
           <h3>{b.images && !isGroup(b) ? 'Image' : b.name}</h3>
-          {b.images ? <span>{b.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span> : isSketch(b) ? <p>Your drawing</p> : <p>{b.text}</p>}
+          {b.images ? <span>{b.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span> : isPalette(b) ? <Swatches colors={b.colors} /> : isSketch(b) ? <p>Your drawing</p> : <p>{b.text}</p>}
         </div>
       ))}
       <button type="button" className="accent" onClick={onStart}>Go to Canvas<i>{boxes.length}</i></button>

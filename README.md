@@ -47,7 +47,7 @@ Start screen, searches, canvas, generating, editing, and connecting services und
 
 **More Like These** on a group finds images like all of its images together, and what you add joins that group.
 
-**Library** keeps groups of images, prompts, sketches and results you saved with the bookmark, so you can drag them into any project. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.
+**Library** keeps groups of images, prompts, palettes, sketches and results you saved with the bookmark, so you can drag them into any project. **Color** adds a palette of up to 8 colors, picked by hand, typed as codes or taken from the Library. The image model is told to use only those colors. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.
 
 Under a finished image, **Use These Inputs** puts the canvas back as it was when the image was made, and **Make Another** runs the same request once more. **Export All** saves every finished image of the project as one zip.
 

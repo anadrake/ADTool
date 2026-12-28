@@ -12,7 +12,7 @@ import { loadReference } from '../src/references.js';
 import { openRuns } from '../src/runs.js';
 import { SearchError } from '../src/search/index.js';
 import { fillPanel, MAKING, START, togglePanel } from '../web/src/panels.js';
-import { addOwnImages, addPrompt, dropImage, editBox, fillSearch, isAdded, isBlank, mixIn, newProject, placeBox, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, toggleUse, upgrade, usesOf, useWords, visible } from '../web/src/project.js';
+import { addOwnImages, addPalette, addPrompt, dropImage, editBox, fillSearch, inUse, isAdded, isBlank, isPalette, mixIn, newProject, placeBox, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, toggleUse, upgrade, usesOf, useWords, visible } from '../web/src/project.js';
 
 const folder = () => mkdtemp(join(tmpdir(), 'adtool-'));
 const pic = (id) => ({ id, title: id, thumbUrl: `https://t/${id}`, imageUrl: `https://o/${id}` });
@@ -412,4 +412,31 @@ test('late images are mixed in below the first rows', () => {
   p = mixIn(p, id, { images: ['w1', 'm1', 'm2'].map(pic), more: ['museums'], missing: [] }, 'w0');
   assert.deepEqual(shown(p).slice(22, 29), ['w22', 'w23', 'm1', 'w24', 'm2', 'w25', 'w26']);
   assert.equal(shown(p).length, 32);
+});
+
+test('color codes are read the way people write them, and the picker agrees with them', async () => {
+  const { codesIn, fromHex, putCodes, toHex } = await import('../web/src/colors.js');
+  assert.deepEqual(codesIn('#0f3557, 3C7F9C and #fb4; not 12345 or decade1'), ['#0F3557', '#3C7F9C', '#FFBB44']);
+  for (const hex of ['#0F3557', '#F2B74B', '#000000', '#FFFFFF', '#7F7F7F', '#D94EFF']) assert.equal(toHex(fromHex(hex)), hex);
+  assert.equal(fromHex('#808080', 200)[0], 200);
+  assert.deepEqual(putCodes(['#111111', '#222222'], 0, ['#333333', '#222222', '#444444']), { colors: ['#333333', '#222222', '#444444'], chosen: 2 });
+  assert.equal(putCodes([], -1, Array.from({ length: 12 }, (_, i) => `#0000${i + 10}`)).colors.length, 8);
+});
+
+test('there is one palette on a canvas, and it decides the colors', () => {
+  let p = addPalette(newProject());
+  assert.equal(addPalette(p).boxes.length, 1);
+  assert.equal(inUse(p).length, 0, 'an empty one is not used');
+  p = placeBox(p, { name: 'Harbor', colors: ['#1F3A44', '#E8B98A'] });
+  assert.deepEqual(p.boxes.map((b) => [b.name, b.colors.length]), [['Harbor', 2]]);
+  assert.equal(recipeOf(p, 14), null, 'colors alone are not enough');
+  assert.equal(inUse(p).length, 1);
+  p = addPrompt(p, 'A lighthouse');
+  assert.equal(recipeOf(p, 14).prompt, 'A lighthouse\n\nUse only these colors: #1F3A44, #E8B98A. Lighter and darker shades are fine.');
+  p = putImage(p, { id: 'a', title: 'a', thumbUrl: 't', imageUrl: 'i' });
+  p = toggleUse(p, p.boxes.at(-1).id, 'color');
+  const { prompt, boxes } = recipeOf(p, 14);
+  assert.match(prompt, /use its colors only to decide where color goes/);
+  assert.match(prompt, /They decide the exact colors, not the image\.$/);
+  assert.ok(boxes.some(isPalette), 'it comes back with Use These Inputs');
 });

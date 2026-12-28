@@ -5,6 +5,7 @@ import { WEB_SEARCH } from './edition.js';
 
 export const BOX_WIDTH = 316;
 export const IMAGE_WIDTH = 188;
+const PALETTE_WIDTH = 270;
 const GAP = 12;
 const uid = () => crypto.randomUUID();
 
@@ -135,6 +136,8 @@ export function useWords(box) {
 
 export const isGroup = (box) => box.images?.length > 1;
 export const isSketch = (box) => box.ink !== undefined;
+export const isPalette = (box) => box.colors !== undefined;
+export const paletteOf = (p) => p.boxes.find(isPalette);
 const boxWith = (p, imageId) => p.boxes.find((b) => b.images?.some((i) => i.id === imageId));
 export const isAdded = (p, imageId) => Boolean(boxWith(p, imageId));
 
@@ -200,11 +203,15 @@ export const addPrompt = (p, text = '', at) => addBox(p, { name: 'Prompt', text 
 export function addOwnImages(p, images, { to, at } = {}) {
   return images.reduce((next, image, i) => putImage(next, image, { to, at: at && { x: at.x + i * 24, y: at.y + i * 24 } }), p);
 }
+/** There is one palette on a canvas, for the whole picture. */
+export const addPalette = (p, at) => (paletteOf(p) ? p : addBox(p, { name: 'Color Palette', colors: [] }, at));
 export const addSketch = (p, at) => addBox(p, { name: 'Sketch', ink: '', follow: 'loosely' }, at);
 
 /** Puts something saved in the Library on the canvas. Images that are already there move into it. */
 export function placeBox(p, box, at) {
   if (box.images?.length === 1) return putImage(p, box.images[0], { at, use: box.use });
+  // A palette takes the place of the one that is there.
+  if (isPalette(box) && paletteOf(p)) return editBox(p, paletteOf(p).id, { name: box.name, colors: box.colors, ...at });
   const rest = (box.images ?? []).reduce((next, { id }) => {
     const from = boxWith(next, id);
     return from ? removeImage(next, from.id, id) : next;
@@ -213,10 +220,10 @@ export function placeBox(p, box, at) {
 }
 
 /** Where a box goes in the Library. */
-export const kindOf = (box) => (isSketch(box) ? 'sketches' : !box.images ? 'prompts' : isGroup(box) ? 'searches' : 'images');
+export const kindOf = (box) => (isPalette(box) ? 'palettes' : isSketch(box) ? 'sketches' : !box.images ? 'prompts' : isGroup(box) ? 'searches' : 'images');
 /** The same for two boxes that hold the same things. */
-export const keyOf = (box) => `${kindOf(box)} ${isSketch(box) ? `${box.ink} ${box.picture?.id ?? ''}` : box.images ? styleKey(box) : box.text.trim()}`;
-export const nameOfBox = (box) => (box.images && !isGroup(box) ? box.images[0].title || 'Added Image' : !box.images && !isSketch(box) ? box.text : box.name);
+export const keyOf = (box) => `${kindOf(box)} ${isPalette(box) ? box.colors.join(' ') : isSketch(box) ? `${box.ink} ${box.picture?.id ?? ''}` : box.images ? styleKey(box) : box.text.trim()}`;
+export const nameOfBox = (box) => (box.images && !isGroup(box) ? box.images[0].title || 'Added Image' : kindOf(box) === 'prompts' ? box.text : box.name);
 
 export const editBox = (p, id, change) => ({ ...p, boxes: p.boxes.map((b) => (b.id === id ? { ...b, ...(typeof change === 'function' ? change(b) : change) } : b)) });
 export const removeBox = (p, id) => ({ ...p, boxes: p.boxes.filter((b) => b.id !== id) });
@@ -226,14 +233,14 @@ function addBox(p, box, at) {
 }
 
 /** Roughly how large a box is drawn, for finding room beside it. */
-export const widthOf = (box) => (box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
-export const heightOf = (box) => (isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
+export const widthOf = (box) => (isPalette(box) ? PALETTE_WIDTH : box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
+export const heightOf = (box) => (isPalette(box) ? 184 : isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
 
 const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
 
 function freeSpot(boxes, box) {
   const second = BOX_WIDTH + GAP;
-  const columns = widthOf(box) === BOX_WIDTH ? [0, second] : [0, IMAGE_WIDTH + GAP, second, second + BOX_WIDTH - IMAGE_WIDTH];
+  const columns = widthOf(box) !== IMAGE_WIDTH ? [0, second] : [0, IMAGE_WIDTH + GAP, second, second + BOX_WIDTH - IMAGE_WIDTH];
   for (let y = 0; ; y += 20) {
     for (const x of columns) if (!boxes.some((b) => touches(b, { ...box, x: x - GAP / 2, y: y - GAP / 2 }) || touches(b, { ...box, x, y }))) return { x, y };
   }
@@ -251,22 +258,24 @@ export function restore(now, before) {
 export const bringBack = (p, { boxes, model, shape, size, images }) => ({ ...p, boxes, settings: { ...p.settings, model, shape, size, count: images.length } });
 
 /** The boxes that would be used: all with something in them. */
-export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
+export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isPalette(b) ? b.colors.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
 
 /** Changes when the images in a group do, so an old summary is never used for new images. */
 export const styleKey = (box) => box.images.map((i) => i.id).sort().join(' ');
 export const styleOf = (box) => (isGroup(box) && box.style?.of === styleKey(box) ? box.style.text : '');
 
 /**
- * Turns the canvas into what a model needs. Returns null when there is nothing on it.
+ * Turns the canvas into what a model needs. Returns null when there is nothing on it, or only colors.
  * Each group is described as one style, and two or more groups as a blend. A single image is only a reference.
  * An image or group with choices is used for those alone.
+ * A palette decides the colors, whatever the images show.
  * When there are too many images, every box gets a fair share, and `left` says how many didn't fit.
  */
 export function recipeOf(p, most) {
   const boxes = inUse(p);
-  if (!boxes.length) return null;
-  const note = boxes.filter((b) => !b.images && !isSketch(b)).map((b) => b.text.trim()).join('\n\n');
+  if (boxes.every(isPalette)) return null;
+  const colors = boxes.find(isPalette)?.colors;
+  const note = boxes.filter((b) => kindOf(b) === 'prompts').map((b) => b.text.trim()).join('\n\n');
   // Groups come first, so that single images are never the ones that push a style out.
   const pictures = boxes.filter((b) => b.images);
   const picked = [...pictures.filter(isGroup), ...pictures.filter((b) => !isGroup(b))].map((box) => ({ box, images: [] }));
@@ -298,7 +307,7 @@ export function recipeOf(p, most) {
   // What has choices gets its own line, so it isn't used for anything else.
   for (const { box, which, one } of refined) {
     const uses = usesOf(box);
-    const words = USES.filter((u) => uses.includes(u.id)).map((u) => (one ? u.one : u.many));
+    const words = USES.filter((u) => uses.includes(u.id)).map((u) => (one ? u.one : u.many) + (colors && u.id === 'color' ? ' only to decide where color goes' : ''));
     const shared = uses.includes('style') && styleOf(box);
     if (shared) words[0] += ` (${shared})`;
     const name = styles.length > 1 && givesStyle(box) ? ` (style ${styles.findIndex((x) => x.box === box) + 1})` : '';
@@ -314,6 +323,9 @@ export function recipeOf(p, most) {
   sketches.forEach((box, i) => {
     guide.push(`Image ${first + i}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
   });
+  if (colors) {
+    guide.push(`Use only these colors: ${colors.join(', ')}. Lighter and darker shades are fine.${used.length ? ` They decide the exact colors, not the image${used.length > 1 || !used[0].one ? 's' : ''}.` : ''}`);
+  }
   return {
     note, boxes,
     prompt: [note || (styles.length ? 'Make a new image in this style.' : (used.length ? 'Make a new image inspired by the references.' : 'Make a finished image from the sketch.')), guide.join('\n')].filter(Boolean).join('\n\n'),
