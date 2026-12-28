@@ -3,14 +3,11 @@ import { copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const online = (file) => fileURLToPath(new URL(`web/demo/${file}`, import.meta.url));
+const demo = (file) => fileURLToPath(new URL(`web/demo/${file}`, import.meta.url));
 const OUT = fileURLToPath(new URL('dist-demo/', import.meta.url));
 
-// Visitors keep their keys in this page, so it only ever runs its own code.
-const RULES = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; connect-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
-
 /**
- * The online version for GitHub Pages: the same app without a server, see web/demo/ask.js. Build it with
+ * The demo for GitHub Pages: the same screens, with saved answers in place of the server. Build it with
  * npm run demo
  */
 export default defineConfig({
@@ -19,13 +16,9 @@ export default defineConfig({
   publicDir: 'demo/public',
   plugins: [
     react(),
-    {
-      name: 'pages',
-      transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: RULES }, injectTo: 'head-prepend' }],
-      // Pages answers an unknown address, such as a reloaded project, with 404.html. It holds the same app.
-      closeBundle: () => copyFileSync(`${OUT}index.html`, `${OUT}404.html`),
-    },
+    // Pages answers an unknown address, such as a reloaded project, with 404.html. It holds the same app.
+    { name: 'pages', closeBundle: () => copyFileSync(`${OUT}index.html`, `${OUT}404.html`) },
   ],
-  resolve: { alias: [{ find: /^\.\/ask\.js$/, replacement: online('ask.js') }, { find: /^node:.+$/, replacement: online('node.js') }] },
+  resolve: { alias: [{ find: /^\.\/api\.js$/, replacement: demo('api.js') }, { find: /^\.\/demo\.jsx$/, replacement: demo('demo.jsx') }] },
   build: { outDir: OUT, emptyOutDir: true, chunkSizeWarningLimit: 1000 },
 });

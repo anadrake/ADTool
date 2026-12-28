@@ -43,7 +43,7 @@ export function Border({ side, onResize, panels }) {
   const bar = useRef(null);
 
   /** How wide the panel is now. */
-  const widthOf = (workspace) => workspace.querySelector(`:scope > .${side === 'search' ? 'searches' : 'output'}`).getBoundingClientRect().width;
+  const widthOf = (workspace) => workspace.querySelector(`.pane > .${side === 'search' ? 'searches' : 'output'}`).getBoundingClientRect().width;
 
   /** The share of the window that gives this panel `room`, with enough left for the canvas and the folded panel. */
   function shares(workspace, room) {
