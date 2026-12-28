@@ -10,10 +10,19 @@ import { zip } from './zip.js';
  * Finished images: one large, the rest small beside it.
  * mode: 'open' beside other panels, 'shut' as a strip, or 'full' with the window to itself.
  */
-export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack }) {
+export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack, onPreview }) {
   const all = runs.flatMap((run) => run.images.map((image) => ({ run, image })));
   const current = all.find((x) => x.image.id === chosen) ?? all[0];
   const thumb = ({ run, image }) => <Small key={image.id} run={run} image={image} chosen={image === current?.image} onClick={() => onChoose(image.id)} />;
+
+  /** Shows the chosen image as large as the window, with the other finished ones a step away. */
+  const preview = (e) => {
+    const done = all.filter((x) => x.image.status === 'done');
+    onPreview(done.map(({ run, image }) => {
+      const [width, height] = run.shape.split(':').map(Number);
+      return { ...asInput(run, image), made: image.id, width, height };
+    }), done.findIndex((x) => x.image === current.image), e);
+  };
 
   const shut = mode === 'shut';
   const runsHolder = useGlide();
@@ -40,7 +49,7 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
             </section>
           ))}
         </div></div>
-        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} />}</div>
+        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} onPreview={preview} />}</div>
       </aside>
       <aside className="strip-pane" aria-label="Output, folded" inert={!shut}>
         <PanelButton panel="output" open={false} panels={panels} />
@@ -97,7 +106,7 @@ function Small({ run, image, chosen, onClick }) {
   );
 }
 
-function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
+function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPreview }) {
   const [change, setChange] = useState('');
   const [problem, setProblem] = useState('');
   const [ink, setInk] = useState('');
@@ -117,7 +126,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
   return (
     <div className="large" data-key={image.id}>
       <figure ref={marks.area} className={`${image.status} ${wasWorking.current ? 'fresh' : ''}`}>
-        {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
+        {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">Making your image…</p></div>}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}

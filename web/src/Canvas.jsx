@@ -283,7 +283,7 @@ function UseFor({ box, name, onPick }) {
   return (
     <>
       <button type="button" className="use nodrag" aria-label={words ? `Use ${name} for: ${words}` : `Refine what ${name} is used for`} aria-expanded={open} onClick={() => toggle(box.id)}>
-        {words ? <><span>Use for</span><b>{words}</b></> : <b>Refine</b>}<Icon name="down" size={13} weight={2.4} />
+        {words ? <><span>Use for</span><b>{words}</b></> : <b>Refine Reference</b>}<Icon name="down" size={13} weight={2.4} />
       </button>
       <Presence when={open}><UseChoices box={box} name={name} place={use} onPick={onPick} /></Presence>
     </>

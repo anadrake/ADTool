@@ -14,26 +14,17 @@ export function spring(name) {
 export const smooth = { duration: 560, ease: (t) => 1 - Math.exp(-9.3 * t) * (1 + 9.3 * t) };
 
 /**
- * Changes the whole screen. `kind` says how: `open` grows out of what was pressed, `home` goes back, and `fade` stays in place.
+ * Changes the whole screen. `kind` says how: `open` settles into place, `home` lifts off again, and `fade` stays still.
  * Only the screen as a whole is a picture meanwhile, never one part, so shadows and glass look the same throughout.
  */
 export function changeScreen(change, kind = 'fade') {
   if (!document.startViewTransition || isCalm()) return change();
-  const root = document.documentElement;
-  root.dataset.screen = kind;
-  const { left, top, right, bottom } = pressed ?? { left: innerWidth * 0.3, top: innerHeight * 0.3, right: innerWidth * 0.7, bottom: innerHeight * 0.7 };
-  root.style.setProperty('--out-of', `inset(${Math.max(0, top)}px ${Math.max(0, innerWidth - right)}px ${Math.max(0, innerHeight - bottom)}px ${Math.max(0, left)}px round 16px)`);
+  document.documentElement.dataset.screen = kind;
   const moving = document.startViewTransition(() => flushSync(change));
   // Rejects when the browser skips the motion, such as in a hidden tab. The change itself still happens.
   moving.ready.catch(() => {});
   return undefined;
 }
-
-// What was pressed last, so a screen can grow out of it.
-let pressed = null;
-addEventListener('pointerdown', (e) => {
-  pressed = e.target.closest?.('.card, .bar, .shelf li, button')?.getBoundingClientRect() ?? null;
-}, true);
 
 /** Keeps its one child for a moment after `when` turns false, marked `data-leaving`, so it can move out. */
 export function Presence({ when, children }) {

@@ -280,7 +280,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       {made && (
         <Output
           project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit} onAgain={again} onBack={goBack}
-          onOpen={() => panels.toggle('output')}
+          onOpen={() => panels.toggle('output')} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         />
       )}
       {open.canvas && open.search && <Border side="search" panels={panels} onResize={resize} />}
@@ -288,7 +288,12 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       {shown && (
         <Preview
           image={shown} preview={preview} project={project}
-          onMove={(step) => setPreview((v) => ({ ...v, index: (v.index + step + v.images.length) % v.images.length }))}
+          onMove={(step) => {
+            const index = (preview.index + step + preview.images.length) % preview.images.length;
+            setPreview({ ...preview, index });
+            // The Output panel follows, so the picture has a place to go back to.
+            if (preview.images[index].made) setChosen(preview.images[index].made);
+          }}
           onAdd={() => change((p) => toggleImage(p, shown))}
           onClose={() => {
             setPreview(null);

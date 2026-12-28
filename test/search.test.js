@@ -85,6 +85,10 @@ const museumSites = {
     { common: { id: '1', title: 'Print', contentsRightsType: 'ccby', thumbnailUrl: ['https://i/slideshow_s/1.jpg'], linkUrl: 'https://colbase/tnm/1' } },
     { common: { id: '2', title: 'In copyright', contentsRightsType: 'incr', thumbnailUrl: ['https://i/slideshow_s/2.jpg'], linkUrl: 'https://colbase/tnm/2' } },
   ] }),
+  'query.wikidata.org': () => ({ results: { bindings: [{
+    i: { value: 'http://www.wikidata.org/entity/Q1' }, img: { value: 'http://commons.wikimedia.org/wiki/Special:FilePath/Print.jpg' },
+    museum: { value: 'http://www.wikidata.org/entity/Q23402' }, title: { value: 'Print' }, date: { value: '1889-01-01T00:00:00Z' },
+  }] } }),
   'api.europeana.eu': () => ({ totalResults: 2, items: [
     { id: '/1/a', title: ['Print'], edmPreview: ['https://t/1?x=1'], rights: ['http://creativecommons.org/publicdomain/mark/1.0/'] },
     { id: '/1/b', title: ['No image'] },

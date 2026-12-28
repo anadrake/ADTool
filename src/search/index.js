@@ -14,6 +14,7 @@ import * as europeana from './providers/europeana.js';
 import * as nga from './providers/nga.js';
 import * as loc from './providers/loc.js';
 import * as colbase from './providers/colbase.js';
+import * as wikidata from './providers/wikidata.js';
 import * as googleLens from './providers/google-lens.js';
 import * as serpapiClient from './serpapi-client.js';
 import { NEEDS_KEY, SearchError } from './http.js';
@@ -21,7 +22,7 @@ import { NEEDS_KEY, SearchError } from './http.js';
 export { NEEDS_KEY, SearchError };
 
 // To add a service: write providers/<name>.js and list it here.
-const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana, nga, loc, colbase].map((p) => [p.id, p]));
+const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana, nga, loc, colbase, wikidata].map((p) => [p.id, p]));
 
 const ALL_MUSEUMS = 'museums';
 
