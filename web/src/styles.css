@@ -127,10 +127,8 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 .panel-button:hover { background: var(--ct-hover); }
 .border { position: relative; z-index: 8; grid-column: 2; display: grid; place-items: center; width: 18px; margin: 0 -9px; cursor: col-resize; touch-action: none; }
 .beside-output { justify-self: end; }
-.border::before { content: ''; position: absolute; inset: 0 7px; background: linear-gradient(#50b9ff, #d94eff); opacity: 0; transition: opacity .2s; }
 .border span { position: relative; display: grid; gap: 5px; padding: 9px 3px; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px rgb(9 7 13 / .25); opacity: 0; transition: opacity .2s; }
 .border i { width: 4px; height: 4px; border-radius: 9px; background: var(--ink); }
-.border:hover::before, .border:active::before, .border:focus-visible::before { opacity: 1; }
 .border:hover span, .border:active span, .border:focus-visible span { background: linear-gradient(#50b9ff, #d94eff); opacity: 1; }
 .border:focus-visible { outline: 0; }
 .resizing, .resizing * { cursor: col-resize !important; user-select: none; }
