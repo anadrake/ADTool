@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getSearchesLeft, listProviders, searchByImage, searchImages, SearchError } from '../src/search/index.js';
 import { services } from '../src/search/services.js';
 
-const env = { SERPAPI_KEY: 'secret-key', SMITHSONIAN_KEY: 'secret-key', EUROPEANA_KEY: 'secret-key' };
+const env = { WEB_SEARCH: 'on', SERPAPI_KEY: 'secret-key', SMITHSONIAN_KEY: 'secret-key', EUROPEANA_KEY: 'secret-key' };
 const respond = (body, status = 200) => new Response(JSON.stringify(body), { status });
 const reply = (body, status) => async () => respond(body, status);
 const FIELDS = ['artist', 'height', 'id', 'imageUrl', 'license', 'pageUrl', 'source', 'thumbUrl', 'title', 'width'];
@@ -110,9 +110,30 @@ test('all museums are searched together, and one being down does not stop the re
   const none = museumFetch(Object.keys(museumSites));
   await assert.rejects(searchImages({ query: 'x', provider: 'museums' }, { env, fetch: none }), /None of the museums/);
 
-  const noKeys = await searchImages({ query: 'x', provider: 'museums' }, { env: {}, fetch: museumFetch() });
+  const noKeys = await searchImages({ query: 'x', provider: 'museums' }, { env: { WEB_SEARCH: 'on' }, fetch: museumFetch() });
   assert.equal(noKeys.results.length, museumIds.length - 2); // Smithsonian and Europeana need keys
   assert.deepEqual(noKeys.unavailable, []);
+});
+
+test('without web search, only museums are asked and only free works come back', async () => {
+  const open = { ...env, WEB_SEARCH: undefined };
+  const hosts = new Set();
+  const watch = museumFetch();
+  const fetch = (url, options) => {
+    hosts.add(new URL(url).hostname);
+    return watch(url, options);
+  };
+  const { provider, results } = await searchImages({ query: 'x' }, { env: open, fetch });
+  assert.equal(provider, 'museums');
+  assert.ok(results.length >= 6);
+  assert.ok(results.every((r) => ['Public domain', 'CC0'].includes(r.license)));
+  for (const host of ['api.vam.ac.uk', 'data.artmuseum.princeton.edu', 'www.digitalcommonwealth.org']) assert.ok(!hosts.has(host), host);
+
+  const none = () => assert.fail('should not ask');
+  for (const provider of ['serpapi', 'serper', 'vam', 'princeton']) await assert.rejects(searchImages({ query: 'x', provider }, { env: open, fetch: none }), { status: 403 });
+  await assert.rejects(searchByImage({ image: Buffer.from([0xff, 0xd8]) }, { env: open, fetch: none }), { status: 403 });
+  assert.deepEqual(await getSearchesLeft({ env: open, fetch: none }), { left: null, perMonth: null });
+  assert.ok(listProviders(open).every((p) => p.kind === 'museum'));
 });
 
 test('museums are only asked again while they have more pages', async () => {
@@ -162,7 +183,7 @@ test('bad input is refused before any search is spent', async () => {
   const fetch = () => assert.fail('should not search');
   const bad = [{ query: ' ' }, { query: 'x', site: 'a b' }, { query: 'x', page: -1 }, { query: 'x', provider: 'nope' }, { query: 'x', provider: 'museums', site: 'a.com' }];
   for (const input of bad) await assert.rejects(searchImages(input, { env, fetch }), { status: 400 });
-  await assert.rejects(searchImages({ query: 'x', provider: 'serpapi' }, { env: {}, fetch }), /needs an API key/);
+  await assert.rejects(searchImages({ query: 'x', provider: 'serpapi' }, { env: { WEB_SEARCH: 'on' }, fetch }), /needs an API key/);
 });
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
@@ -197,7 +218,7 @@ test('searching by image refuses bad files before spending a search, and never s
     await assert.rejects(searchByImage({ image }, { env, fetch }), { status: 400 });
   }
   await assert.rejects(searchByImage({ image: Buffer.concat([jpeg, Buffer.alloc(500_000)]) }, { env, fetch }), { status: 413 });
-  await assert.rejects(searchByImage({ image: jpeg }, { env: {}, fetch }), /needs an API key/);
+  await assert.rejects(searchByImage({ image: jpeg }, { env: { WEB_SEARCH: 'on' }, fetch }), /needs an API key/);
   const refused = async (url) => { throw new Error(`failed ${url} secret-key`); };
   await assert.rejects(searchByImage({ image: jpeg }, { env, fetch: refused }), (err) => !String(err.stack).includes('secret-key'));
 });
@@ -205,7 +226,7 @@ test('searching by image refuses bad files before spending a search, and never s
 test('the searches left count carries no account details', async () => {
   const account = { api_key: 'secret-key', account_email: 'someone@example.com', total_searches_left: 12, searches_per_month: 250 };
   assert.deepEqual(await getSearchesLeft({ env, fetch: reply(account) }), { left: 12, perMonth: 250 });
-  assert.deepEqual(await getSearchesLeft({ env: {}, fetch: () => assert.fail('should not ask') }), { left: null, perMonth: null });
+  assert.deepEqual(await getSearchesLeft({ env: { WEB_SEARCH: 'on' }, fetch: () => assert.fail('should not ask') }), { left: null, perMonth: null });
 });
 
 test('every search service checks its own key and never repeats it', async () => {
@@ -225,7 +246,7 @@ test('Serper steps in when SerpApi has no key or no searches left', async () => 
     const { page } = JSON.parse(options.body);
     return Response.json({ images: [{ title: 'x', imageUrl: `https://o/${page}`, thumbnailUrl: `https://t/${page}`, link: 'https://www.pinterest.com/pin/1' }] });
   };
-  const search = (env) => searchImages({ query: 'poster', site: 'pinterest.com', provider: 'serpapi' }, { env, fetch });
+  const search = (keys) => searchImages({ query: 'poster', site: 'pinterest.com', provider: 'serpapi' }, { env: { WEB_SEARCH: 'on', ...keys }, fetch });
   assert.equal((await search({ SERPAPI_KEY: 'a', SERPER_KEY: 'b' })).results.length, 4);
   assert.match(asked[0], /serpapi/);
   assert.equal((await search({ SERPER_KEY: 'b' })).results.length, 4);

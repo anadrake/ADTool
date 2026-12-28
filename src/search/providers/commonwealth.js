@@ -3,6 +3,7 @@ import { getJson } from '../http.js';
 export const id = 'commonwealth';
 export const label = 'Digital Commonwealth (Boston libraries)';
 export const kind = 'museum';
+export const restricted = true; // "No known restrictions" is not the same as public domain.
 export const supportsSite = false;
 export const isConfigured = () => true;
 

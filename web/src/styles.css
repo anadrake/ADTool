@@ -102,14 +102,26 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
   --g1: rgb(255 255 255 / .34); --g2: rgb(255 255 255 / .13); --g3: rgb(255 255 255 / .15); --g4: rgb(255 255 255 / .06);
   background: radial-gradient(520px 460px at 60% 34%, #494458, #49445800 72%), radial-gradient(560px 520px at 92% 78%, #403a4e, #403a4e00 72%), radial-gradient(600px 520px at 48% 96%, #544a64, #544a6400 72%), radial-gradient(520px 520px at 6% 12%, #463f54, #463f5400 72%), radial-gradient(520px 460px at 20% 88%, #3b3646, #3b364600 72%), #292632;
 }
+/* An open project in dark is light mode turned around: the bar on top is the lightest, the canvas the darkest, and nearly flat. */
+[data-look=dark]:has(> .nav) {
+  --quiet: #d2cfda; --ct: rgb(210 206 224 / .12); --ct-hover: rgb(210 206 224 / .2); --panel: #2d2b34; --solid: #2d2b34;
+  --nav: #35333b; --chosen: #4f4d56; --find: #39363f; --side: #26242c; --sheet: #26242c; --card: #2d2b34;
+  --main: rgb(255 255 255 / .9); --drop: #4f4d56; --glow: #4b4952;
+  --sh1: rgb(0 0 0 / .18); --sh2: rgb(0 0 0 / .11); --line: rgb(255 255 255 / .05); --under: rgb(0 0 0 / .13);
+  --g1: rgb(255 255 255 / .08); --g2: rgb(255 255 255 / .03); --g3: transparent; --g4: transparent;
+  background: radial-gradient(760px 620px at 55% 45%, #221f28, #1f1d2500 75%), #1f1d25;
+}
+[data-look=dark]:has(> .nav) > .settings > .round { background: rgb(255 255 255 / .9); color: #09070d; }
+[data-look=dark]:has(> .nav) > .settings > .round:hover { background: #fff; }
+[data-look=dark]:has(> .nav) > .nav { --ct: #4f4d56; --ct-hover: #5b5963; }
+[data-look=dark]:has(> .nav) :is(.box, .sources .menu, .settings section, .image-search, .searches > .library, .working, .large) { --ct: #3b3942; --ct-hover: #4b4952; }
 /* The Add strip and the bottom bar are solid, so their controls are too. */
 [data-look=light] :is(.strip, .controls, .summary, .use-menu) { --quiet: #55564f; --ct: #eceaf1; --ct-hover: #dfdbe9; }
-[data-look=dark] :is(.strip, .controls, .summary, .use-menu) { --quiet: #cdc7da; --ct: #3a3545; --ct-hover: #4b4558; }
+[data-look=dark] :is(.strip, .controls, .summary, .use-menu) { --quiet: #d2cfda; --ct: #35333b; --ct-hover: #4b4952; --panel: var(--bar); }
 [data-look] :is(.panel-button, .round:not(.remove, .clear)) { box-shadow: var(--lift); }
 [data-look] .menu { backdrop-filter: var(--glass); }
 /* This one opens over pictures, so it is less see-through. */
 [data-look=light] .sources { --panel: rgb(255 255 255 / .9); --ct: #e4e1ec; --ct-hover: #d5d1e0; }
-[data-look=dark] .sources { --panel: rgb(9 7 13 / .86); }
 
 /* The bar above an open project */
 .app { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; }
@@ -259,6 +271,8 @@ body.resizing .workspace { transition: none; }
 .sources .menu button { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; font-weight: 600; }
 .sources .menu button:hover { background: var(--ct); }
 .sources .menu button:hover i { background: var(--ct-hover); }
+.sources .menu button:disabled { background: none; color: var(--quiet); opacity: .5; cursor: default; }
+.sources .menu button:disabled i { opacity: .5; }
 .sources .menu small { display: block; padding: 8px 10px 4px; }
 .sources > button { max-width: 100%; overflow: hidden; white-space: nowrap; }
 .sources i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--ct); color: transparent; }

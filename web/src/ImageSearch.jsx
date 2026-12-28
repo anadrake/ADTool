@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addFiles, LIKE_COST } from './api.js';
+import { addFiles, LIKE_HINT } from './api.js';
 import { Icon, Picture } from './ui.jsx';
 
 const PARTS = [['style', 'Style'], ['colors', 'Colors'], ['subject', 'Subject'], ['layout', 'Layout']];
@@ -55,7 +55,7 @@ export function ImageSearch({ ready, readyLabel, onSearch, onClose, ...rest }) {
             </div>
           </div>
           <button type="button" className="other" onClick={() => setImage(null)}><Icon name="swap" size={15} weight={2.2} />Change Image</button>
-          <button type="button" className="accent" title={`Uses ${LIKE_COST} Serper credits`} onClick={() => { onClose(); onSearch(image, match); }}>Search</button>
+          <button type="button" className="accent" title={LIKE_HINT} onClick={() => { onClose(); onSearch(image, match); }}>Search</button>
         </>
       ) : (
         <>

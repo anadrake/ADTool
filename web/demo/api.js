@@ -1,10 +1,11 @@
 // Stands in for ../src/api.js in the demo, which has no server. Searches and results were saved ahead of time,
 // and projects stay in the visitor's own browser. Nothing here can reach a paid service or take a key.
-import { LIKE_COST, SOURCES, SPARE_COST } from '../src/api.js';
+import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from '../src/api.js';
 import { styleKey } from '../src/project.js';
 import library from './library.json';
+import { makeSamples } from './samples.js';
 
-export { LIKE_COST, SOURCES, SPARE_COST };
+export { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST };
 export const BACKUP = null;
 export const bringBackup = async () => ({});
 export const lockedSources = () => ({ ids: [] });
@@ -43,33 +44,10 @@ function keep() {
   }
 }
 
-/** The projects a visitor finds on the first visit. */
+/** What a visitor finds on the first visit. */
 function start() {
-  const box = (x, y, topic, picks) => {
-    const images = picks.map((n) => picture(topics[topic].images[n]));
-    const made = { id: uid(), x, y, name: topics[topic].name, images };
-    return images.length > 1 ? { ...made, style: { of: styleKey(made), text: topics[topic].style } } : made;
-  };
-  const words = (x, y, text) => ({ id: uid(), x, y, name: 'Prompt', text });
-  const project = (days, name, topic, boxes) => {
-    const at = Date.now() - days * 86_400_000;
-    const { name: query, images } = topics[topic];
-    const sources = ['museums', 'pinterest'];
-    const search = { id: uid(), query, ran: query, hasRun: true, sources, ranSources: sources, page: 0, more: [], missing: [], results: images.map(picture), gone: [], into: null };
-    return { id: uid(), name, createdAt: at, updatedAt: at, searches: [search], boxes, settings: { model: 'google', count: 4, shape: '1:1', size: '1K' } };
-  };
-  const note = 'A poster with the word Create in the center, with bold flowers around it';
-  const all = [
-    project(0, 'Create poster', 2, [box(0, 0, 2, [1, 5, 6]), box(328, 0, 1, [4, 7, 2]), words(0, 262, note)]),
-    project(1, 'Tea packaging', 0, [box(0, 0, 0, [3, 0, 10]), box(328, 0, 3, [1, 5, 9]), words(0, 262, 'A label for green tea, calm and simple')]),
-    project(4, 'Theater season', 4, [box(0, 0, 4, [0, 3, 5]), box(328, 0, 5, [2])]),
-    project(9, 'Textile ideas', 3, [box(0, 0, 3, [21, 0, 2]), box(328, 0, 3, [4])]),
-  ];
-  const run = {
-    id: uid(), createdAt: Date.now() - 3_600_000, model: 'google', prompt: note, note, shape: '1:1', size: '1K', parent: null,
-    references: all[0].boxes.flatMap((b) => b.images ?? []), images: [0, 1, 2, 3].map((n) => ({ id: uid(), status: 'done', url: resultUrl(n) })),
-  };
-  return { projects: Object.fromEntries(all.map((p) => [p.id, p])), deleted: {}, runs: { [all[0].id]: [run] }, made: 4, usage: { spent: 3.42, limit: 20 }, left: 212 };
+  const { projects, runs } = makeSamples(library, picture, resultUrl);
+  return { projects: Object.fromEntries(projects.map((p) => [p.id, p])), deleted: {}, runs: { [projects[0].id]: runs }, made: 4, usage: { spent: 3.42, limit: 20 } };
 }
 
 function find(id) {
@@ -134,7 +112,7 @@ export async function removeFromLibrary(id) {
   keep();
 }
 
-export const searchesLeft = async () => ({ left: data.left });
+export const searchesLeft = async () => ({ left: null });
 export const getUsage = async () => ({ ...data.usage });
 export async function setLimit(limit) {
   data.usage.limit = Math.max(0, limit);
@@ -178,7 +156,6 @@ export async function searchSources(query, sourceIds, page) {
   const score = (t) => said.filter((w) => t.words.includes(w) || t.name.toLowerCase().split(' ').includes(w)).length;
   const best = topics.reduce((a, b) => (score(b) > score(a) ? b : a));
   if (!score(best)) throw new Error(`This demo only has a few saved searches. Try ${EXAMPLES.slice(0, -1).join(', ')} or ${EXAMPLES.at(-1)}.`);
-  if (!page) data.left -= 1;
   return pageOf(best.images, page);
 }
 
@@ -187,7 +164,7 @@ export function findLike(image, match, words, sourceIds, page) {
   const topic = topics.find((t) => t.images.includes(image.id)) ?? topics[image.id.length % topics.length];
   const others = topic.images.filter((id) => id !== image.id && !image.group?.some((i) => i.id === id));
   const turn = topic.images.indexOf(image.id) + 1;
-  return { web: wait(1200).then(() => ({ ...pageOf([...others.slice(turn), ...others.slice(0, turn)], page), credits: 2437 })), museums: null };
+  return { web: wait(1200).then(() => ({ ...pageOf([...others.slice(turn), ...others.slice(0, turn)], page) })), museums: null };
 }
 
 export async function describeStyle(images) {

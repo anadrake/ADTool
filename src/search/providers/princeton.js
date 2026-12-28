@@ -3,6 +3,7 @@ import { getJson } from '../http.js';
 export const id = 'princeton';
 export const label = 'Princeton University Art Museum';
 export const kind = 'museum';
+export const restricted = true; // It doesn't say which works are still in copyright.
 export const supportsSite = false;
 export const isConfigured = () => true;
 

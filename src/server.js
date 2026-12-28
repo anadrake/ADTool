@@ -13,8 +13,9 @@ import { models as openrouter } from './models/openrouter.js';
 import { openLibrary } from './library.js';
 import { openStore } from './projects.js';
 import { openRuns } from './runs.js';
-import { getSearchesLeft, listProviders, searchByImage, searchImages, SearchError } from './search/index.js';
+import { getSearchesLeft, hasWebSearch, listProviders, searchByImage, searchImages, SearchError } from './search/index.js';
 import { services } from './search/services.js';
+import { addSamples } from './samples.js';
 import { openSimilar } from './similar/index.js';
 import { openLook } from './similar/look.js';
 
@@ -27,7 +28,7 @@ const DATA = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.met
 const store = openStore(DATA);
 const library = openLibrary(DATA);
 const models = new Map([google, openai, ...openrouter].map((m) => [m.id, m]));
-const connectable = new Map([...models.values(), ...services].map((s) => [s.id, s]));
+const connectable = new Map([...models.values(), ...services.filter((s) => !s.web || hasWebSearch())].map((s) => [s.id, s]));
 const runs = openRuns(DATA, store, models);
 const backup = openBackup(DATA, { store, runs, library });
 const similar = openSimilar({ look: openLook(DATA), store, charge: runs.charge });
@@ -86,9 +87,10 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
     const [, area, name] = url.pathname.split('/');
-    if (url.pathname === '/' || area === 'p' || area === 'search-test') {
+    if (url.pathname === '/' || area === 'p' || (area === 'search-test' && hasWebSearch())) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(await readFile(area === 'search-test' ? SEARCH_TEST : new URL('index.html', APP)));
+      const page = await readFile(area === 'search-test' ? SEARCH_TEST : new URL('index.html', APP), 'utf8');
+      return res.end(hasWebSearch() ? page.replace('<html', '<html data-web-search="on"') : page);
     }
     if (area === 'assets' && /^[\w.-]+$/.test(name) && TYPES[extname(name)]) {
       const bytes = await readFile(new URL(`assets/${name}`, APP)).catch(() => null);
@@ -180,4 +182,5 @@ const server = createServer(async (req, res) => {
   }
 });
 
+await addSamples(DATA, { store, runs }).catch((err) => console.error('The sample projects could not be added:', err.message));
 server.listen(PORT, '127.0.0.1', () => console.log(`AD Tool: http://localhost:${PORT}`));

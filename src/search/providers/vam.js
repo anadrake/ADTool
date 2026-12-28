@@ -3,6 +3,7 @@ import { getJson } from '../http.js';
 export const id = 'vam';
 export const label = 'V&A';
 export const kind = 'museum';
+export const restricted = true; // Personal use only.
 export const supportsSite = false;
 export const isConfigured = () => true;
 

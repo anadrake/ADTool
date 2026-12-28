@@ -20,6 +20,7 @@ export async function search({ query, page }, { env, fetch }) {
     start: String(start),
   });
   params.append('qf', 'TYPE:IMAGE');
+  if (env.WEB_SEARCH !== 'on') params.append('qf', 'RIGHTS:*publicdomain*');
   params.append('qf', '-DATA_PROVIDER:"Rijksmuseum"'); // already searched directly
   const data = await getJson(label, `https://api.europeana.eu/record/v2/search.json?${params}`, {
     fetch,

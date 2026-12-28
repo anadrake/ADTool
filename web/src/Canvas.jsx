@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewport } from '@xyflow/react';
-import { addFiles, LIKE_COST } from './api.js';
+import { addFiles, LIKE_HINT } from './api.js';
 import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
@@ -252,7 +252,7 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
               <BoxImage key={image.id} box={box} image={image} group={group} onOpen={(e) => onPreview(box.images, i, e)} onRemove={() => change((p) => removeImage(p, box.id, image.id))} />
             ))}
           </ul>
-          {group && <button type="button" className="like nodrag" title={`Finds images like this whole group. Uses ${LIKE_COST} Serper credits`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
+          {group && <button type="button" className="like nodrag" title={`For this whole group. ${LIKE_HINT}`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
         </>
       ) : sketch ? <Sketch box={box} change={change} /> : (
         <textarea className="nodrag nowheel" aria-label="Prompt" placeholder="Describe the image you want" value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />

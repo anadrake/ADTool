@@ -1,12 +1,14 @@
 // A project is plain data. Every function here takes one and returns a changed copy.
 // It holds one search, and boxes on the canvas: a prompt, a single image, or a group of images that sets one style.
 
+import { WEB_SEARCH } from './edition.js';
+
 export const BOX_WIDTH = 316;
 export const IMAGE_WIDTH = 188;
 const GAP = 12;
 const uid = () => crypto.randomUUID();
 
-export const DEFAULT_SOURCES = ['museums', 'pinterest'];
+export const DEFAULT_SOURCES = WEB_SEARCH ? ['museums', 'pinterest'] : ['museums'];
 
 const search = (start) => ({
   id: uid(), query: '', ran: '', sources: DEFAULT_SOURCES, ranSources: [], page: 0, more: [], missing: [], results: [], gone: [], into: null, ...start,
@@ -23,6 +25,8 @@ export function newProject(name = '') {
 export function upgrade(p) {
   const last = p.searches.findLast(hasRun) ?? p.searches.at(-1);
   const { marked = [], ...kept } = last ?? {};
+  // A project from a version with web search still opens here, with its images.
+  if (!WEB_SEARCH && last) Object.assign(kept, { sources: DEFAULT_SOURCES, ranSources: last.ranSources?.length ? DEFAULT_SOURCES : [], more: last.more?.filter((id) => id === 'museums') ?? [] });
   const into = kept.into ?? p.boxes.find((b) => last && b.searchId === last.id)?.id ?? null;
   return {
     ...p,

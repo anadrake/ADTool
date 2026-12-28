@@ -4,7 +4,7 @@ import { openSimilar, plan } from '../src/similar/index.js';
 import { rank } from '../src/similar/rank.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-const env = { GEMINI_API_KEY: 'google-key', SERPER_KEY: 'serper-key' };
+const env = { WEB_SEARCH: 'on', GEMINI_API_KEY: 'google-key', SERPER_KEY: 'serper-key' };
 const start = { thumbUrl: 'https://t/start.jpg', imageUrl: 'https://o/start.jpg' };
 
 test('ten searches a click, shared over the chosen sites', () => {

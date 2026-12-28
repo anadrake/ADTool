@@ -1,3 +1,5 @@
+import { WEB_SEARCH } from './edition.js';
+
 async function ask(url, options) {
   const res = await fetch(url, options);
   const body = await res.json().catch(() => ({}));
@@ -29,13 +31,13 @@ export const startRun = (projectId, request) => ask(`/api/runs/${projectId}`, js
 export const getUsage = () => ask('/api/usage');
 export const setLimit = (limit) => ask('/api/usage', json('POST', { limit }));
 
-/** Where a search can look. Each web source uses one search from the monthly allowance. */
+/** Where a search can look. Each web source uses one search from the monthly allowance, and is only there with web search on. */
 export const SOURCES = [
   { id: 'museums', label: 'Museums', params: { provider: 'museums' } },
-  { id: 'pinterest', label: 'Pinterest', web: true, params: { provider: 'serpapi', site: 'pinterest.com' } },
-  { id: 'web', label: 'Google Images', web: true, params: { provider: 'serpapi' } },
-  { id: 'instagram', label: 'Instagram', web: true, params: { provider: 'serpapi', site: 'instagram.com' } },
-  { id: 'behance', label: 'Behance', web: true, params: { provider: 'serpapi', site: 'behance.net' } },
+  { id: 'pinterest', label: 'Pinterest', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi', site: 'pinterest.com' } },
+  { id: 'web', label: 'Google Images', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi' } },
+  { id: 'instagram', label: 'Instagram', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi', site: 'instagram.com' } },
+  { id: 'behance', label: 'Behance', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi', site: 'behance.net' } },
 ];
 
 /** Sources whose service has no key yet. Normal web searches go through SerpApi, and More Like This through Serper. */
@@ -68,6 +70,8 @@ export async function searchSources(query, sourceIds, page) {
 
 /** Serper credits for one More Like This, however many web sources are chosen. */
 export const LIKE_COST = 10;
+/** What a click on More Like This uses, for its hint. */
+export const LIKE_HINT = WEB_SEARCH ? `Uses ${LIKE_COST} Serper credits` : 'Finds museum works that look similar. Needs Nano Banana connected';
 /** Serper credits for a normal search in one place, when Serper stands in for SerpApi. */
 export const SPARE_COST = 4;
 

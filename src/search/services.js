@@ -12,10 +12,10 @@ const tryMuseum = (museum, envName) => (key, { fetch = globalThis.fetch } = {}) 
 /** The search services that need a key. Everyone uses their own, and adds it in Settings. */
 export const services = [
   {
-    id: 'serpapi', label: 'SerpApi', use: 'Pinterest, Google Images and more', envName: 'SERPAPI_KEY', keyPage: { name: 'SerpApi', url: 'https://serpapi.com/manage-api-key' },
+    web: true, id: 'serpapi', label: 'SerpApi', use: 'Pinterest, Google Images and more', envName: 'SERPAPI_KEY', keyPage: { name: 'SerpApi', url: 'https://serpapi.com/manage-api-key' },
     checkKey: (key, { fetch = globalThis.fetch } = {}) => searchesLeft({ env: { SERPAPI_KEY: key }, fetch }),
   },
-  { id: 'serper', label: 'Serper', use: 'More Like This', envName: 'SERPER_KEY', keyPage: { name: 'Serper', url: 'https://serper.dev/api-keys' }, checkKey: checkSerper },
+  { web: true, id: 'serper', label: 'Serper', use: 'More Like This', envName: 'SERPER_KEY', keyPage: { name: 'Serper', url: 'https://serper.dev/api-keys' }, checkKey: checkSerper },
   { id: 'smithsonian', label: 'Smithsonian', use: 'Optional and free, one more museum', envName: 'SMITHSONIAN_KEY', keyPage: { name: 'Data.gov', url: 'https://api.data.gov/signup/' }, checkKey: tryMuseum(smithsonian, 'SMITHSONIAN_KEY') },
   { id: 'europeana', label: 'Europeana', use: 'Optional and free, European museums', envName: 'EUROPEANA_KEY', keyPage: { name: 'Europeana', url: 'https://www.europeana.eu' }, checkKey: tryMuseum(europeana, 'EUROPEANA_KEY') },
 ];

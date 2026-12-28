@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LIKE_COST, SOURCES, SPARE_COST } from './api.js';
+import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from './api.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
@@ -106,7 +106,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
           {!status.busy && search.missing.length > 0 && ` Not answering right now: ${search.missing.join(', ')}.`}
         </p>
         {!status.busy && !status.museums && !edited && done && search.more.length > 0 && (
-          <button type="button" className="more" title={search.like && search.more.some((m) => m !== 'museums') ? `Uses ${LIKE_COST} Serper credits` : undefined} onClick={() => onRun(id, search.page + 1)}>Load More</button>
+          <button type="button" className="more" title={search.like && search.more.some((m) => m !== 'museums') ? LIKE_HINT : undefined} onClick={() => onRun(id, search.page + 1)}>Load More</button>
         )}
       </div>
       {done && edited && (search.query.trim() || search.like) && !status.busy && (
@@ -128,7 +128,7 @@ function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) 
       </button>
       <RemoveButton className="mark" label="Remove from this search" onClick={onDrop} />
       <button type="button" className="round add" aria-label={added ? 'Take off the canvas' : 'Add to the canvas'} title={added ? 'Take off the canvas' : 'Add to the canvas, or drag it there'} aria-pressed={added} onClick={onAdd}><Icon name="check" weight={2.6} /></button>
-      <button type="button" className="like" title={`Uses ${LIKE_COST} Serper credits`} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
+      <button type="button" className="like" title={LIKE_HINT} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
     </div>
   );
 }
@@ -137,7 +137,7 @@ function Sources({ like, spare, credits, chosen, onChange }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
   const names = SOURCES.filter((s) => chosen.includes(s.id)).map((s) => s.label);
-  const label = names.length === SOURCES.length ? 'All sources' : names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
+  const label = names.length === SOURCES.filter((s) => !s.off).length && names.length > 1 ? 'All sources' : names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
   const flip = (id) => {
     const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id];
     if (next.length) onChange(next);
@@ -149,12 +149,12 @@ function Sources({ like, spare, credits, chosen, onChange }) {
       <Presence when={open}>
         <div className="menu" role="group" aria-label="Where to search">
           {SOURCES.map((s) => (
-            <button key={s.id} type="button" aria-pressed={chosen.includes(s.id)} onClick={() => flip(s.id)}>
+            <button key={s.id} type="button" disabled={s.off} title={s.off ? 'Not part of this version' : undefined} aria-pressed={chosen.includes(s.id)} onClick={() => flip(s.id)}>
               {s.label}<i><Icon name="check" size={13} weight={3} /></i>
             </button>
           ))}
           <small>
-            {!cost && 'Free, no searches used'}
+            {!cost && (SOURCES.some((s) => s.off) ? 'This version searches museums only, and shows works that are public domain or CC0' : 'Free, no searches used')}
             {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : spare ? `Uses ${cost * SPARE_COST} Serper credits each time` : `Uses ${cost} of your searches each time`)}
           </small>
         </div>

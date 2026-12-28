@@ -22,6 +22,12 @@ const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, 
 
 const ALL_MUSEUMS = 'museums';
 
+// Out of the box the app searches museums only, and only shows works that are free for anyone to use as a reference.
+// WEB_SEARCH=on in .env adds web sources and the museums with narrower terms. That is for private use on your own computer.
+export const hasWebSearch = (env = process.env) => env.WEB_SEARCH === 'on';
+const FREE = new Set(['Public domain', 'CC0']);
+const isOffered = (p, env) => hasWebSearch(env) || (p.kind === 'museum' && !p.restricted);
+
 // The service behind "search by image". To swap it, point this at another provider that exports
 // label, isConfigured(env), and searchByImage({ image, query, site }, { env, fetch }).
 const imageSearch = googleLens;
@@ -47,7 +53,7 @@ const MAX_IMAGE_BYTES = 500_000;
 
 export function listProviders(env = process.env) {
   const all = { id: ALL_MUSEUMS, label: 'All museums', kind: 'museum', supportsSite: false, isConfigured: () => true };
-  return [all, ...providers.values()].map((p) => ({
+  return [all, ...[...providers.values()].filter((p) => isOffered(p, env))].map((p) => ({
     id: p.id,
     label: p.label,
     kind: p.kind,
@@ -60,9 +66,10 @@ export async function searchImages(
   { query, site = '', page = 0, provider } = {},
   { env = process.env, fetch = globalThis.fetch } = {},
 ) {
-  const id = provider || env.SEARCH_PROVIDER || 'serpapi';
+  const id = provider || env.SEARCH_PROVIDER || (hasWebSearch(env) ? 'serpapi' : ALL_MUSEUMS);
   const p = id === ALL_MUSEUMS ? museums : providers.get(id);
   if (!p) throw new SearchError(`Unknown search provider "${id}"`, 400);
+  if (p !== museums && !isOffered(p, env)) throw new SearchError(`${p.label} is not part of this version`, 403);
   if (!query?.trim()) throw new SearchError('Type something to search for', 400);
   if (!Number.isInteger(page) || page < 0) throw new SearchError('Invalid page', 400);
   checkSite(site);
@@ -76,7 +83,7 @@ export async function searchImages(
     if (!spare || err.status !== 429) throw err;
     return ask(spare);
   });
-  return { provider: id, query: query.trim(), site, page, results, hasMore, unavailable };
+  return { provider: id, query: query.trim(), site, page, results: hasWebSearch(env) ? results : results.filter((r) => FREE.has(r.license)), hasMore, unavailable };
 }
 
 /** Finds images that look like `image` (JPEG bytes). Words are optional and steer the matches. */
@@ -84,6 +91,7 @@ export async function searchByImage(
   { image, query = '', site = '' } = {},
   { env = process.env, fetch = globalThis.fetch } = {},
 ) {
+  if (!hasWebSearch(env)) throw new SearchError('Search by image on the web is not part of this version', 403);
   if (image?.[0] !== 0xff || image[1] !== 0xd8) throw new SearchError('Add a JPEG image to search with', 400);
   if (image.length > MAX_IMAGE_BYTES) throw new SearchError('That image is too large', 413);
   checkSite(site);
@@ -95,7 +103,7 @@ export async function searchByImage(
 
 /** The web search allowance: { left, perMonth }, or nulls when there is no key. */
 export async function getSearchesLeft({ env = process.env, fetch = globalThis.fetch } = {}) {
-  if (!serpapiClient.isConfigured(env)) return { left: null, perMonth: null };
+  if (!hasWebSearch(env) || !serpapiClient.isConfigured(env)) return { left: null, perMonth: null };
   return serpapiClient.searchesLeft({ env, fetch });
 }
 
@@ -111,7 +119,7 @@ const museums = {
   supportsSite: false,
   isConfigured: () => true,
   async search(params, deps) {
-    const list = [...providers.values()].filter((p) => p.kind === 'museum' && p.isConfigured(deps.env));
+    const list = [...providers.values()].filter((p) => p.kind === 'museum' && isOffered(p, deps.env) && p.isConfigured(deps.env));
     const settled = await Promise.allSettled(list.map((p) => p.search(params, deps)));
     const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
     if (!ok.length) throw new SearchError('None of the museums answered. Try again in a moment.');

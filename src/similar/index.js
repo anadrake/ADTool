@@ -1,5 +1,5 @@
 import { loadReference } from '../references.js';
-import { NEEDS_KEY, searchImages, SearchError } from '../search/index.js';
+import { hasWebSearch, NEEDS_KEY, searchImages, SearchError } from '../search/index.js';
 import { rank } from './rank.js';
 import { creditsLeft, envName, findImages } from './serper.js';
 import { MATCHES, sharedStyle, styleWords } from './words.js';
@@ -68,6 +68,7 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
 
   async function web({ image, match = ['style'], words = '', sites = [], page = 0 }) {
     check(image, match);
+    if (!hasWebSearch(env)) throw new SearchError('This version looks in museums only', 403);
     if (!env[envName]) throw new SearchError('More Like This needs a Serper key. Add yours in Settings', NEEDS_KEY);
     const { results, hasMore } = await once(['web', idOf(image), match, words, sites, page], async () => {
       const { style, ...near } = await begin(image, match, words);
