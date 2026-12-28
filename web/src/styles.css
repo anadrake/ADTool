@@ -792,14 +792,9 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 ::view-transition-group(root) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
 ::view-transition-new(root) { animation: appear .32s cubic-bezier(.3, 0, .3, 1) both; }
-/* One page fades out before the next fades in, so they never show through each other. The new one settles into place,
-   and a project lifts off again on the way home. Pages are never smaller than the window, so no edge shows. */
-[data-screen=open]::view-transition-old(root) { animation: vanish .14s ease-out both; }
-[data-screen=open]::view-transition-new(root) { animation: appear .3s .09s cubic-bezier(.2, 0, .3, 1) both, settle var(--smooth-t) .06s var(--smooth) both; }
-[data-screen=home]::view-transition-old(root) { animation: vanish .14s ease-out both, lift .3s var(--smooth) both; }
-[data-screen=home]::view-transition-new(root) { animation: appear .3s .09s cubic-bezier(.2, 0, .3, 1) both; }
-@keyframes settle { from { transform: scale(1.03); } }
-@keyframes lift { to { transform: scale(1.03); } }
+/* One page fades out before the next fades in, so they never show through each other. The page as a whole never moves or scales. */
+:is([data-screen=open], [data-screen=home])::view-transition-old(root) { animation: vanish .14s ease-out both; }
+:is([data-screen=open], [data-screen=home])::view-transition-new(root) { animation: appear .34s .09s cubic-bezier(.2, 0, .3, 1) both; }
 @keyframes vanish { to { opacity: 0; } }
 
 @media (hover: none) { .border span, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box .like, .box li .remove { opacity: 1; } }

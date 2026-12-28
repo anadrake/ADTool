@@ -14,7 +14,7 @@ export function spring(name) {
 export const smooth = { duration: 560, ease: (t) => 1 - Math.exp(-9.3 * t) * (1 + 9.3 * t) };
 
 /**
- * Changes the whole screen. `kind` says how: `open` settles into place, `home` lifts off again, and `fade` stays still.
+ * Changes the whole screen. With `open` and `home` one page goes before the next comes, and with `fade` the new one comes in over the old one.
  * Only the screen as a whole is a picture meanwhile, never one part, so shadows and glass look the same throughout.
  */
 export function changeScreen(change, kind = 'fade') {
