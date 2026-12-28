@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react';
+import { LIKE_COST, SOURCES } from './api.js';
+import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
+import { isAlone } from './panels.js';
+import { PanelButton } from './Panels.jsx';
+import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
+import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
+
+export function SearchPanel(props) {
+  const { project, panels } = props;
+  if (!panels.open.search) return <Rail search={searchOf(project)} panels={panels} />;
+  return (
+    <section className="searches" aria-label="Search">
+      <header>
+        <h2>Search</h2>
+        <PanelButton panel="search" panels={panels} />
+      </header>
+      <Search key={searchOf(project).id} {...props} />
+      {isAlone(panels.open, 'search') && <Summary project={project} onStart={() => panels.toggle('canvas')} />}
+    </section>
+  );
+}
+
+function Search({ project, status, left, credits, scale, box, canUndo, locked, change, update, onUndo, onRun, onConnect, onPreview, onScale }) {
+  const search = searchOf(project);
+  const { id } = search;
+  const images = visible(search);
+  const waiting = SOURCES.filter((s) => search.sources.includes(s.id) && locked.ids.includes(s.id));
+  // With nothing else chosen, a source without its key was asked too.
+  const edited = isEdited(search, waiting.length < search.sources.length ? (s) => !locked.ids.includes(s) : undefined);
+  const done = hasRun(search);
+  const renamed = search.query.trim() !== search.ran;
+  const [byImage, setByImage] = useState(false);
+  const feed = useRef(null);
+  const columns = useColumns(feed, scale);
+
+  // New words take the place of the last search. Its groups stay on the canvas, and Undo brings it back.
+  const go = () => {
+    if (!search.query.trim() && !search.like) return;
+    if (done && edited) change((p) => searchAgain(p));
+    else if (!done || status.error) onRun(id);
+  };
+  return (
+    <article>
+      <div className="find">
+        <form className="query" onSubmit={(e) => { e.preventDefault(); go(); document.activeElement.blur(); }}>
+          <ImageSearchButton onClick={() => setByImage(true)} />
+          {search.like ? <Picture image={search.like} /> : <Icon name="search" size={16} />}
+          <input
+            ref={box} aria-label="Search" title="Type and press Enter for a new search" autoFocus={!search.query && !search.like}
+            placeholder={search.like ? 'Similar images, add words' : 'What are you looking for?'} value={search.query}
+            onChange={(e) => update((p) => editSearch(p, id, { query: e.target.value }))}
+          />
+          {(search.query || search.like) && <RemoveButton label="Clear this search" onClick={() => change((p) => startSearch(p))} />}
+        </form>
+        <button type="button" className="round" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={onUndo}><Icon name="undo" /></button>
+      </div>
+      {byImage && (
+        <ImageSearch
+          ready={project.boxes.flatMap((b) => b.images ?? [])} readyLabel="Or use one from your canvas"
+          onSearch={(image, match) => change((p) => searchByImage(p, image, match))} onClose={() => setByImage(false)}
+        />
+      )}
+      <div className="tools">
+        <Sources like={Boolean(search.like)} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
+        {status.museums && <small role="status">Museums coming…</small>}
+        {left !== null && <small className="left" title="Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.">{left} <span>searches </span>left</small>}
+        <label className="scale" title="Image size">
+          <input type="range" min="0.5" max="2.4" step="0.05" aria-label="Image size" value={scale} onChange={(e) => onScale(Number(e.target.value))} />
+          <svg aria-hidden="true" width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="1" y="8" width="7" height="7" rx="1.5" /><rect x="11" y="1" width="14" height="14" rx="2.5" /></svg>
+        </label>
+      </div>
+      {!status.busy && (status.needsKey || waiting.length > 0) && (
+        <p className="needs-key">
+          {!status.needsKey && `${names(waiting)} ${waiting.length > 1 ? 'need' : 'needs'} a ${locked.service.label} key.`}
+          <button type="button" onClick={onConnect}>Add Key</button>
+        </p>
+      )}
+      <div className="feed" ref={feed}>
+        <div className="masonry">
+          {intoColumns(images, columns).map((column, i) => (
+            <div key={i}>
+              {column.map((image, row) => (
+                <Tile
+                  key={image.id} image={image} order={row * columns + i} searchId={id} added={isAdded(project, image.id)}
+                  onAdd={() => change((p) => toggleImage(p, image))}
+                  onDrop={() => change((p) => dropImage(p, image))}
+                  onLike={() => change((p) => searchLike(p, image))}
+                  onOpen={(e) => onPreview(images, images.indexOf(image), e)}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="status" role="status">
+          {status.busy ? (search.like ? 'Looking for images like yours. The first time takes a minute or two…' : 'Searching…') : status.error ?? (done && !images.length ? 'No images found. Try other words.' : '')}
+          {!status.busy && search.missing.length > 0 && ` Not answering right now: ${search.missing.join(', ')}.`}
+        </p>
+        {!status.busy && !status.museums && !edited && done && search.more.length > 0 && (
+          <button type="button" className="more" title={search.like && search.more.some((m) => m !== 'museums') ? `Uses ${LIKE_COST} Serper credits` : undefined} onClick={() => onRun(id, search.page + 1)}>Load More</button>
+        )}
+      </div>
+      {done && edited && (search.query.trim() || search.like) && !status.busy && (
+        <button type="button" className="rerun" onClick={go}><Icon name={renamed ? 'search' : 'rerun'} />{renamed ? 'Search' : 'Rerun'}</button>
+      )}
+    </article>
+  );
+}
+
+function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) {
+  const first = useFirst(`${searchId} ${image.id}`);
+  return (
+    <div
+      className={`tile ${added ? 'added' : ''} ${first ? 'new' : ''}`} style={{ animationDelay: `${Math.min(order, 16) * 25}ms` }}
+      draggable onDragStart={(e) => carry(e, image)}
+    >
+      <button type="button" className="open" aria-label={`Open ${image.title}`} onClick={onOpen}>
+        <Picture image={image} loading="lazy" style={image.width && image.height ? { aspectRatio: `${image.width} / ${image.height}` } : undefined} />
+      </button>
+      <RemoveButton className="mark" label="Remove from this search" onClick={onDrop} />
+      <button type="button" className="round add" aria-label={added ? 'Take off the canvas' : 'Add to the canvas'} title={added ? 'Take off the canvas' : 'Add to the canvas, or drag it there'} aria-pressed={added} onClick={onAdd}><Icon name="check" weight={2.6} /></button>
+      <button type="button" className="like" title={`Uses ${LIKE_COST} Serper credits`} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
+    </div>
+  );
+}
+
+function Sources({ like, credits, chosen, onChange }) {
+  const [open, setOpen] = useState(false);
+  const box = useDismiss(open, () => setOpen(false));
+  const names = SOURCES.filter((s) => chosen.includes(s.id)).map((s) => s.label);
+  const label = names.length === SOURCES.length ? 'All sources' : names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
+  const flip = (id) => {
+    const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id];
+    if (next.length) onChange(next);
+  };
+  const cost = SOURCES.filter((s) => s.web && chosen.includes(s.id)).length;
+  return (
+    <div className="sources" ref={box}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label}<Icon name="down" size={14} weight={2.2} /></button>
+      {open && (
+        <div className="menu" role="group" aria-label="Where to search">
+          {SOURCES.map((s) => (
+            <button key={s.id} type="button" aria-pressed={chosen.includes(s.id)} onClick={() => flip(s.id)}>
+              {s.label}<i><Icon name="check" size={13} weight={3} /></i>
+            </button>
+          ))}
+          <small>
+            {!cost && 'Free, no searches used'}
+            {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : `Uses ${cost} of your searches each time`)}
+          </small>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const names = (sources) => new Intl.ListFormat('en').format(sources.map((s) => s.label));
+
+const capital = (s) => s && s[0].toUpperCase() + s.slice(1);
+
+/** The search, folded beside a full width canvas. */
+function Rail({ search, panels }) {
+  const pictures = visible(search).slice(0, 4);
+  return (
+    <nav className="rail" aria-label="Search, folded">
+      <PanelButton panel="search" open={false} panels={panels} />
+      {(pictures.length > 0 || nameOf(search)) && (
+        <button type="button" className="folded" onClick={() => panels.toggle('search')}>
+          <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>
+          {capital(nameOf(search)) || 'Like your image'}
+        </button>
+      )}
+    </nav>
+  );
+}
+
+/** What is on the canvas so far, shown while the search fills the screen. */
+function Summary({ project, onStart }) {
+  const boxes = inUse(project);
+  if (!boxes.length) return null;
+  return (
+    <aside className="summary" aria-label="On the canvas">
+      {boxes.slice(0, 4).map((b) => (
+        <div key={b.id}>
+          <h3>{b.images && !isGroup(b) ? 'Image' : b.name}</h3>
+          {b.images ? <span>{b.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span> : <p>{b.text}</p>}
+        </div>
+      ))}
+      <button type="button" className="accent" onClick={onStart}>Go to Canvas<i>{boxes.length}</i></button>
+    </aside>
+  );
+}
+
+/** Each image goes to the shortest column, so the page fills evenly from the top. */
+export function intoColumns(images, count) {
+  const columns = Array.from({ length: count }, () => ({ height: 0, images: [] }));
+  for (const image of images) {
+    const shortest = columns.reduce((a, b) => (b.height < a.height - 0.01 ? b : a));
+    shortest.images.push(image);
+    shortest.height += image.width && image.height ? image.height / image.width : 1;
+  }
+  return columns.map((c) => c.images);
+}
+
+function useColumns(ref, scale) {
+  const [width, setWidth] = useState(300);
+  useEffect(() => {
+    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, [ref]);
+  // Wide searches start with larger images, as in the design.
+  return Math.max(1, Math.round(width / ((width > 500 ? 230 : 154) * scale)));
+}

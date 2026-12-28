@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AD Tool image search</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #191919; color: #eee; font: 14px/1.4 system-ui, sans-serif; }
+  form { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: #191919; border-bottom: 1px solid #333; }
+  input, select, button { font: inherit; color: inherit; background: #262626; border: 1px solid #444; border-radius: 6px; padding: 8px 10px; }
+  input { flex: 1 1 260px; }
+  button { cursor: pointer; }
+  button:disabled, select:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid #7ab7ff; outline-offset: 1px; }
+  #status { padding: 12px 16px 0; color: #aaa; }
+  #feed { columns: 200px; column-gap: 10px; padding: 12px 16px; }
+  #feed a { display: block; break-inside: avoid; margin-bottom: 10px; color: #bbb; text-decoration: none; font-size: 12px; }
+  #feed img { display: block; width: 100%; height: auto; border-radius: 4px; background: #262626; }
+  #feed span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
+  #feed small { color: #999; font-size: 11px; }
+  #more { display: block; margin: 0 auto 32px; }
+  #left { align-self: center; color: #aaa; font-size: 12px; white-space: nowrap; }
+  #left.low { color: #ffb86b; }
+  #picked { flex-basis: 100%; display: flex; align-items: center; gap: 10px; color: #aaa; }
+  #picked img { height: 72px; max-width: 140px; object-fit: contain; border-radius: 4px; background: #262626; }
+  body.dropping { outline: 3px dashed #7ab7ff; outline-offset: -6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<form id="form">
+  <input id="q" type="search" aria-label="Search for images" placeholder="What are you looking for?" required autofocus>
+  <button id="add" type="button">Add image</button>
+  <input id="file" type="file" accept="image/*" hidden>
+  <select id="provider" aria-label="Search service"></select>
+  <select id="site" aria-label="Limit to a site">
+    <option value="pinterest.com">Pinterest only</option>
+    <option value="instagram.com">Instagram only</option>
+    <option value="behance.net">Behance only</option>
+    <option value="dribbble.com">Dribbble only</option>
+    <option value="">Whole web</option>
+  </select>
+  <button>Search</button>
+  <span id="left" title="Web and image searches left on your SerpApi account. Museum searches are free." hidden></span>
+  <div id="picked" hidden>
+    <img id="preview" alt="The image you are searching with">
+    <span>Finding images like this one. It is uploaded to Google Lens through SerpApi, and each new search uses one from your monthly allowance.</span>
+    <button id="remove" type="button">Remove</button>
+  </div>
+</form>
+<div id="status" role="status"></div>
+<main id="feed"></main>
+<button id="more" type="button" hidden>Load more</button>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const providers = await (await fetch('/api/providers')).json();
+  const groups = { museum: 'Museums', web: 'Web' };
+  for (const [kind, label] of Object.entries(groups)) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    $('provider').append(group);
+    groups[kind] = group;
+  }
+  for (const p of providers) {
+    const option = new Option(p.configured ? p.label : `${p.label} (no key yet)`, p.id);
+    option.disabled = !p.configured;
+    groups[p.kind].append(option);
+  }
+  $('provider').value = providers.find((p) => p.configured).id;
+
+  async function showSearchesLeft() {
+    try {
+      const { left } = await (await fetch('/api/searches-left')).json();
+      $('left').hidden = !Number.isInteger(left);
+      $('left').textContent = `${left} web ${left === 1 ? 'search' : 'searches'} left`;
+      $('left').classList.toggle('low', left < 25);
+    } catch {
+      $('left').hidden = true;
+    }
+  }
+  showSearchesLeft();
+
+  let image = null;
+  function syncControls() {
+    $('provider').disabled = Boolean(image);
+    $('site').disabled = !image && !providers.find((p) => p.id === $('provider').value).supportsSite;
+    $('q').required = !image;
+    $('q').placeholder = image ? 'Add words to steer the matches (optional)' : 'What are you looking for?';
+    $('picked').hidden = !image;
+  }
+  $('provider').addEventListener('change', syncControls);
+  syncControls();
+
+  // SerpApi takes files up to 500 KB, so the picture is shrunk here before it is sent.
+  async function shrink(file) {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    for (let side = 1000; ; side /= 2) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const draw = canvas.getContext('2d');
+      draw.fillStyle = '#fff';
+      draw.fillRect(0, 0, canvas.width, canvas.height);
+      draw.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+      if (blob.size < 480_000) return blob;
+    }
+  }
+
+  function setImage(blob) {
+    if (image) URL.revokeObjectURL($('preview').src);
+    image = blob;
+    if (blob) $('preview').src = URL.createObjectURL(blob);
+    else $('preview').removeAttribute('src');
+    syncControls();
+  }
+
+  async function pick(file) {
+    if (!file) return;
+    try {
+      setImage(await shrink(file));
+      $('status').textContent = 'Image added. Press Search.';
+    } catch {
+      $('status').textContent = "That file can't be opened as an image. Try a JPEG or PNG.";
+    }
+  }
+
+  $('add').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', () => { pick($('file').files[0]); $('file').value = ''; });
+  $('remove').addEventListener('click', () => { setImage(null); $('status').textContent = ''; $('q').focus(); });
+  addEventListener('paste', (e) => {
+    const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+    if (file) { e.preventDefault(); pick(file); }
+  });
+  addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  addEventListener('drop', (e) => {
+    e.preventDefault();
+    document.body.classList.remove('dropping');
+    if (e.dataTransfer.files.length) pick(e.dataTransfer.files[0]);
+    else $('status').textContent = 'Save that image to your computer first, then drop the file here.';
+  });
+
+  let current = null;
+  let latest = 0;
+
+  function card(r) {
+    const a = document.createElement('a');
+    a.href = /^https?:/.test(r.pageUrl) ? r.pageUrl : '#';
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    const img = document.createElement('img');
+    img.src = r.thumbUrl;
+    img.alt = r.title;
+    img.loading = 'lazy';
+    if (r.width && r.height) { img.width = r.width; img.height = r.height; }
+    const text = document.createElement('span');
+    text.textContent = [r.artist, r.title].filter(Boolean).join(' · ');
+    const source = document.createElement('small');
+    source.textContent = [r.source, r.license].filter(Boolean).join(' · ');
+    a.append(img, text, source);
+    return a;
+  }
+
+  async function load() {
+    const run = ++latest;
+    $('status').textContent = 'Searching…';
+    $('more').hidden = true;
+    try {
+      const { image: sent, ...params } = current;
+      const res = sent
+        ? await fetch(`/api/search-by-image?${new URLSearchParams({ q: params.q, site: params.site })}`, { method: 'POST', body: sent })
+        : await fetch(`/api/search?${new URLSearchParams(params)}`);
+      const data = await res.json();
+      if (run !== latest) return;
+      if (!res.ok) throw new Error(data.error);
+      $('feed').append(...data.results.map(card));
+      const total = $('feed').childElementCount;
+      const missing = data.unavailable.length ? ` Not answering right now: ${data.unavailable.join(', ')}.` : '';
+      $('status').textContent = (total ? `${total} images.` : current.image ? 'No matches found. Try the whole web, or other words.' : 'No images found. Try other words.') + missing;
+      $('more').hidden = !data.hasMore;
+    } catch (err) {
+      if (run === latest) $('status').textContent = err.message;
+    }
+    if (current.image || providers.find((p) => p.id === current.provider).kind === 'web') showSearchesLeft();
+  }
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    current = {
+      image,
+      q: $('q').value,
+      provider: $('provider').value,
+      site: $('site').disabled ? '' : $('site').value,
+      page: 0,
+    };
+    $('feed').replaceChildren();
+    load();
+  });
+  $('more').addEventListener('click', () => { current.page += 1; load(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+// A project is plain data. Every function here takes one and returns a changed copy.
+// It holds one search, and boxes on the canvas: a prompt, a single image, or a group of images that sets one style.
+
+export const BOX_WIDTH = 316;
+export const IMAGE_WIDTH = 188;
+const GAP = 12;
+const uid = () => crypto.randomUUID();
+
+export const DEFAULT_SOURCES = ['museums', 'pinterest'];
+
+const search = (start) => ({
+  id: uid(), query: '', ran: '', sources: DEFAULT_SOURCES, ranSources: [], page: 0, more: [], missing: [], results: [], gone: [], into: null, ...start,
+});
+
+export function newProject(name) {
+  const now = Date.now();
+  return { id: uid(), name: name.trim() || 'Untitled project', createdAt: now, updatedAt: now, searches: [search()], boxes: [] };
+}
+
+/** Brings a project saved by an older version up to date: it could hold several searches and unticked boxes. */
+export function upgrade(p) {
+  const last = p.searches.findLast(hasRun) ?? p.searches.at(-1);
+  const { marked = [], ...kept } = last ?? {};
+  const into = kept.into ?? p.boxes.find((b) => last && b.searchId === last.id)?.id ?? null;
+  return {
+    ...p,
+    searches: [search({ ...kept, gone: [...(kept.gone ?? []), ...marked], into })],
+    boxes: p.boxes.map(({ on, type, searchId, ...box }) => box),
+  };
+}
+
+export const searchOf = (p) => p.searches[0];
+
+/** Starts a new search in place of the old one. What came from the old one stays on the canvas. */
+export function startSearch(p, start = {}) {
+  return { ...p, searches: [search({ sources: searchOf(p).like ? DEFAULT_SOURCES : searchOf(p).sources, ...start })] };
+}
+
+/** Runs the words now in the search box. The same words in other places keep filling the same group. */
+export function searchAgain(p) {
+  const { query, ran, sources, like, likeOf, match, into } = searchOf(p);
+  return startSearch(p, { query, sources, like, likeOf, match, into: query.trim() === ran ? into : null });
+}
+
+/** "More like this": a search that starts from an image. Its words start empty and are optional. */
+export function searchLike(p, image) {
+  const from = searchOf(p);
+  return startSearch(p, { like: image, likeOf: from.ran || from.likeOf || '', sources: DEFAULT_SOURCES });
+}
+
+/** Starts a search from any image. `match` says what the results should share with it: style, colors, subject or layout. */
+export const searchByImage = (p, image, match) => startSearch(p, { like: image, match, sources: DEFAULT_SOURCES });
+
+/** Nothing on the canvas, and no search yet. */
+export function isBlank(p) {
+  const { query, like } = searchOf(p);
+  return !p.boxes.length && !query && !like;
+}
+
+export function editSearch(p, id, change) {
+  return { ...p, searches: p.searches.map((s) => (s.id === id ? { ...s, ...(typeof change === 'function' ? change(s) : change) } : s)) };
+}
+
+/** Puts an answer into a search: page 0 starts it over, later pages add to it. */
+export function fillSearch(p, id, { query, sources, page, images, more, missing }) {
+  return editSearch(p, id, (s) => {
+    const old = page ? s.results : [];
+    const gone = page ? s.gone : [];
+    const seen = new Set([...old.map((i) => i.id), ...gone]);
+    const fresh = images.filter((i) => !seen.has(i.id) && seen.add(i.id));
+    return { hasRun: true, ran: query, ranSources: sources, page, more, missing, results: [...old, ...fresh], gone };
+  });
+}
+
+/**
+ * Adds images that arrived after the rest of the same answer. They are mixed in below the first rows,
+ * so nothing moves under the pointer.
+ */
+export function mixIn(p, id, { images, more, missing }, first) {
+  const ROWS = 24;
+  return editSearch(p, id, (s) => {
+    const seen = new Set([...s.results.map((i) => i.id), ...s.gone]);
+    const fresh = images.filter((i) => !seen.has(i.id));
+    const at = Math.max(0, s.results.findIndex((i) => i.id === first)) + ROWS;
+    const rest = s.results.slice(at);
+    const mixed = Array.from({ length: Math.max(rest.length, fresh.length) }, (_, i) => [fresh[i], rest[i]]).flat().filter(Boolean);
+    return { results: [...s.results.slice(0, at), ...mixed], more: [...new Set([...s.more, ...more])], missing: [...s.missing, ...missing] };
+  });
+}
+
+/** Different from what last ran. `ready` tells if a source can be asked: one that waits for its key doesn't count until it has it. */
+export const isEdited = (s, ready = () => true) => s.query.trim() !== s.ran || s.sources.filter(ready).sort().join() !== [...s.ranSources].sort().join();
+export const hasRun = (s) => Boolean(s.hasRun || s.ran);
+export const nameOf = (s) => (s.like && (s.ran || s.likeOf) ? `more ${s.ran || s.likeOf}` : s.ran || '');
+export const visible = (s) => s.results.filter((i) => !s.gone.includes(i.id));
+
+export const isGroup = (box) => box.images?.length > 1;
+const boxWith = (p, imageId) => p.boxes.find((b) => b.images?.some((i) => i.id === imageId));
+export const isAdded = (p, imageId) => Boolean(boxWith(p, imageId));
+
+/**
+ * Puts an image on the canvas, or moves it there from another box.
+ * @param {{ to?: string, at?: { x: number, y: number } }} place the box to join. Without one, the image stands alone at `at` or in a free spot.
+ */
+export function putImage(p, image, { to, at } = {}) {
+  const from = boxWith(p, image.id);
+  if (from && from.id === to) return p;
+  if (from && !to && !isGroup(from)) return at ? editBox(p, from.id, at) : p;
+
+  const fromSearch = !from && searchOf(p).results.some((i) => i.id === image.id);
+  const rest = from ? removeImage(p, from.id, image.id) : p;
+  const id = to ?? uid();
+  const next = to
+    ? editBox(rest, to, (b) => ({ images: [...b.images, image] }))
+    : addBox(rest, { id, name: freeName(rest, from ? from.name : topicOf(searchOf(p))), images: [image] }, at);
+  return fromSearch ? editSearch(next, searchOf(p).id, { into: id }) : next;
+}
+
+/** A click on a search image: adds it to the group that this search is filling, or takes it off the canvas. */
+export function toggleImage(p, image) {
+  const box = boxWith(p, image.id);
+  if (box) return removeImage(p, box.id, image.id);
+  const { into } = searchOf(p);
+  const next = putImage(p, image, { to: p.boxes.some((b) => b.id === into) ? into : undefined });
+  // A group that grew over its neighbor moves to a free spot.
+  const grown = boxWith(next, image.id);
+  const others = next.boxes.filter((b) => b !== grown);
+  return others.some((b) => touches(b, grown)) ? editBox(next, grown.id, freeSpot(others, grown)) : next;
+}
+
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+const topicOf = (s) => capital(nameOf(s) || (s.like ? 'like your image' : 'New group'));
+
+function freeName(p, name) {
+  const taken = new Set(p.boxes.map((b) => b.name));
+  const plain = name.replace(/ \d+$/, '');
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(`${plain} ${n}`)) n += 1;
+  return `${plain} ${n}`;
+}
+
+/** Removes an image from a box. An empty box goes too. */
+export function removeImage(p, boxId, imageId) {
+  const boxes = p.boxes.map((b) => (b.id === boxId ? { ...b, images: b.images.filter((i) => i.id !== imageId) } : b));
+  return { ...p, boxes: boxes.filter((b) => !b.images || b.images.length) };
+}
+
+/** The X on a search image: takes it out of the search, and off the canvas. */
+export function dropImage(p, image) {
+  const box = boxWith(p, image.id);
+  const next = box ? removeImage(p, box.id, image.id) : p;
+  return editSearch(next, searchOf(p).id, (s) => ({ gone: [...s.gone, image.id] }));
+}
+
+export const addPrompt = (p, text = '', at) => addBox(p, { name: 'Prompt', text }, at);
+/** Your own files. Each stands alone, unless they are dropped on a group. */
+export function addOwnImages(p, images, { to, at } = {}) {
+  return images.reduce((next, image, i) => putImage(next, image, { to, at: at && { x: at.x + i * 24, y: at.y + i * 24 } }), p);
+}
+export const editBox = (p, id, change) => ({ ...p, boxes: p.boxes.map((b) => (b.id === id ? { ...b, ...(typeof change === 'function' ? change(b) : change) } : b)) });
+export const removeBox = (p, id) => ({ ...p, boxes: p.boxes.filter((b) => b.id !== id) });
+
+function addBox(p, box, at) {
+  return { ...p, boxes: [...p.boxes, { id: uid(), ...(at ?? freeSpot(p.boxes, box)), ...box }] };
+}
+
+/** Roughly how large a box is drawn, for finding room beside it. */
+export const widthOf = (box) => (box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
+export const heightOf = (box) => (!box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 218);
+
+const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
+
+function freeSpot(boxes, box) {
+  const second = BOX_WIDTH + GAP;
+  const columns = widthOf(box) === BOX_WIDTH ? [0, second] : [0, IMAGE_WIDTH + GAP, second, second + BOX_WIDTH - IMAGE_WIDTH];
+  for (let y = 0; ; y += 20) {
+    for (const x of columns) if (!boxes.some((b) => touches(b, { ...box, x: x - GAP / 2, y: y - GAP / 2 }) || touches(b, { ...box, x, y }))) return { x, y };
+  }
+}
+
+/** Undo brings back choices, but keeps pictures that arrived since. A replaced search comes back as it last ran. */
+export function restore(now, before) {
+  const old = searchOf(before);
+  const current = searchOf(now);
+  const back = old.id === current.id ? { ...current, gone: old.gone, into: old.into } : hasRun(old) ? { ...old, query: old.ran, sources: old.ranSources } : old;
+  return { ...now, searches: [back], boxes: before.boxes };
+}
+
+/** The boxes that would be used: all with something in them. */
+export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : b.text.trim()));
+
+/** Changes when the images in a group do, so an old summary is never used for new images. */
+export const styleKey = (box) => box.images.map((i) => i.id).sort().join(' ');
+export const styleOf = (box) => (isGroup(box) && box.style?.of === styleKey(box) ? box.style.text : '');
+
+/**
+ * Turns the canvas into what a model needs. Returns null when there is nothing on it.
+ * Each group is described as one style, and two or more groups as a blend. A single image is only a reference.
+ * When there are too many images, every box gets a fair share, and `left` says how many didn't fit.
+ */
+export function recipeOf(p, most) {
+  const boxes = inUse(p);
+  if (!boxes.length) return null;
+  const note = boxes.filter((b) => !b.images).map((b) => b.text.trim()).join('\n\n');
+  // Groups come first, so that single images are never the ones that push a style out.
+  const pictures = boxes.filter((b) => b.images);
+  const picked = [...pictures.filter(isGroup), ...pictures.filter((b) => !isGroup(b))].map((box) => ({ box, images: [] }));
+  const total = picked.reduce((n, { box }) => n + box.images.length, 0);
+  for (let i = 0, used = 0; used < Math.min(most, total); i++) {
+    for (const { box, images } of picked) {
+      if (!box.images[i] || used >= most) continue;
+      images.push(box.images[i]);
+      used += 1;
+    }
+  }
+
+  let first = 1;
+  const used = picked.filter(({ images }) => images.length).map(({ box, images }) => {
+    const last = first + images.length - 1;
+    const which = first === last ? `Image ${first}` : `Images ${first} to ${last}`;
+    first = last + 1;
+    return { box, which, one: images.length === 1 };
+  });
+  const styles = used.filter(({ box }) => isGroup(box));
+  const singles = used.filter(({ box }) => !isGroup(box));
+  const guide = styles.map(({ box, which, one }, i) => {
+    const shared = styleOf(box);
+    return `${which} ${one ? 'shows' : 'together show'} ${styles.length > 1 ? `style ${i + 1}` : 'the style'}${shared ? `: ${shared}` : ''}. Follow what these images have in common in color, light, line, texture, layout and lettering, not any one of them, and do not copy their subjects or words.`;
+  });
+  if (styles.length > 1) guide.push(`Blend these ${styles.length} styles into one new look, with a clear part of each in it.`);
+  if (singles.length) {
+    guide.push(`${singles.map((x) => x.which).join(', ')}: ${singles.length > 1 ? 'separate references, each on its own' : 'a single reference'}. Use what ${singles.length > 1 ? 'each one shows' : 'it shows'} where it fits${styles.length ? `, but let the ${styles.length > 1 ? 'blended styles' : 'style'} set the look` : ''}.`);
+  }
+  return {
+    note,
+    prompt: [note || (styles.length ? 'Make a new image in this style.' : 'Make a new image inspired by the references.'), guide.join('\n')].filter(Boolean).join('\n\n'),
+    references: picked.flatMap(({ images }) => images),
+    left: Math.max(0, total - most),
+  };
+}

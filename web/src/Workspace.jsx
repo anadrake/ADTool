@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAutosave } from './App.jsx';
+import { describeStyle, findLike, listRuns, lockedSources, searchesLeft, searchSources, SOURCES, startRun } from './api.js';
+import { Canvas } from './Canvas.jsx';
+import { DEFAULT_SETTINGS, GenerateBar } from './Generate.jsx';
+import { asInput, Output } from './Output.jsx';
+import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
+import { Border, PanelButton } from './Panels.jsx';
+import { Preview } from './Preview.jsx';
+import { fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
+import { SearchPanel } from './SearchPanel.jsx';
+import { glide } from './ui.jsx';
+
+const SCALE = 'adtool-image-size';
+const WIDTHS = 'adtool-panel-widths';
+const isBusy = (runs) => runs.some((r) => r.images.some((i) => i.status === 'working'));
+
+export function Workspace({ initial, models, usage, onUsage, onConnect, onTab }) {
+  const [project, setProject] = useState(initial);
+  const [open, setOpen] = useState(() => (isBlank(initial) ? BLANK : START));
+  const [left, setLeft] = useState(null);
+  const [credits, setCredits] = useState(null);
+  const [status, setStatus] = useState({}); // search id: { busy }, { museums } while only those are awaited, or { error }
+  const [preview, setPreview] = useState(null); // { found: from a search, images, index }
+  const [past, setPast] = useState([]);
+  const [scale, setScale] = useState(() => Number(localStorage.getItem(SCALE)) || 1);
+  const [widths, setWidths] = useState(() => JSON.parse(localStorage.getItem(WIDTHS)) ?? {}); // percent of the window
+  const [runs, setRuns] = useState([]);
+  const [chosen, setChosen] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const [problem, setProblem] = useState('');
+  const viewport = useRef(null);
+  const latest = useRef(project);
+  latest.current = project;
+  const unsaved = useAutosave(project);
+
+  const name = project.name.trim() || 'Untitled project';
+  const picture = project.boxes.find((b) => b.images?.length)?.images[0].thumbUrl ?? null;
+  useEffect(() => onTab({ id: initial.id, name, picture }), [onTab, initial.id, name, picture]);
+
+  // `update` changes the project. `change` does too, and Undo can take it back.
+  const update = useCallback((fn) => setProject((p) => fn(p)), []);
+  const change = useCallback((fn) => {
+    const before = latest.current;
+    setPast((all) => [...all.slice(-49), before]);
+    setProject((p) => fn(p));
+  }, []);
+  const undo = () => {
+    const before = past.at(-1);
+    setPast(past.slice(0, -1));
+    // A search that was replaced before its answer came has to run again.
+    const { id, ...search } = searchOf(before);
+    if (!hasRun(search)) begun.current.delete(id);
+    update((p) => restore(p, before));
+  };
+
+  const countSearches = useCallback(() => searchesLeft().then((s) => setLeft(s.left), () => setLeft(null)), []);
+
+  // Sources that wait for a key are left out, as long as another one can be asked.
+  const locked = useRef();
+  locked.current = (like) => lockedSources(models, like).ids;
+
+  const begun = useRef(new Set());
+  const tries = useRef({});
+  const run = useCallback(async (id, page = 0) => {
+    const search = searchOf(latest.current);
+    if (search.id !== id) return;
+    const query = page ? search.ran : search.query.trim();
+    const open = search.sources.filter((s) => !locked.current(search.like).includes(s));
+    const sources = page ? search.ranSources : open.length ? open : search.sources;
+    if (!query && !search.like) return;
+    const turn = (tries.current[id] = (tries.current[id] ?? 0) + 1);
+    const report = (value) => tries.current[id] === turn && setStatus((all) => ({ ...all, [id]: value }));
+    report({ busy: true });
+    try {
+      // Later pages only go to sources that said they have more.
+      const asked = page ? search.more : sources;
+      const { web, museums } = search.like ? findLike(search.like, search.match, query, asked, page) : { web: searchSources(query, asked, page) };
+      const late = web && museums?.then((answer) => ({ answer }), (err) => ({ err }));
+      const answer = await (web ?? museums);
+      if (answer.credits != null) setCredits(answer.credits);
+      if (tries.current[id] !== turn) return;
+      update((p) => fillSearch(p, id, { query, sources, page, ...answer }));
+      if (late) {
+        report({ museums: true });
+        const { answer: art = { images: [], more: [], missing: ['Museums'] } } = await late;
+        if (tries.current[id] !== turn) return;
+        update((p) => mixIn(p, id, art, answer.images[0]?.id));
+      }
+      report({});
+    } catch (err) {
+      report({ error: err.message, needsKey: err.status === 428 });
+    }
+    if (!search.like && SOURCES.some((s) => s.web && sources.includes(s.id))) countSearches();
+  }, [countSearches, update]);
+
+  const counted = models.find((m) => m.id === 'serpapi')?.connected;
+  useEffect(() => {
+    countSearches();
+  }, [countSearches, counted]);
+
+  // A search that arrives ready to go: from the start screen, new words, or More Like This.
+  const search = searchOf(project);
+  useEffect(() => {
+    if (begun.current.has(search.id)) return;
+    begun.current.add(search.id);
+    if (!hasRun(search) && (search.query || search.like)) run(search.id);
+  }, [search, run]);
+
+  // Sums up each group's style a moment after its images change, one group at a time.
+  const describer = models.some((m) => m.id === 'google' && m.connected);
+  const failed = useRef(new Set());
+  const [describing, setDescribing] = useState(false);
+  const plain = describer && !describing && project.boxes.find((b) => isGroup(b) && b.style?.of !== styleKey(b) && !failed.current.has(styleKey(b)));
+  const waiting = plain ? styleKey(plain) : '';
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(async () => {
+      const box = latest.current.boxes.find((b) => isGroup(b) && styleKey(b) === waiting);
+      if (!box) return;
+      setDescribing(true);
+      // Without a summary the images still set the style, so a failure needs no message, and isn't tried again.
+      const answer = await describeStyle(box.images).catch(() => void failed.current.add(waiting));
+      if (answer) update((p) => ({ ...p, boxes: p.boxes.map((b) => (isGroup(b) && styleKey(b) === waiting ? { ...b, style: { of: waiting, text: answer.style } } : b)) }));
+      setDescribing(false);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [waiting, update]);
+
+  const readRuns = useCallback(() => listRuns(initial.id).then((answer) => {
+    setRuns(answer.runs);
+    onUsage(answer.usage);
+  }, () => {}), [initial.id, onUsage]);
+  useEffect(() => {
+    readRuns();
+  }, [readRuns]);
+  const working = isBusy(runs);
+  useEffect(() => {
+    if (!working) return undefined;
+    const timer = setInterval(readRuns, 1500);
+    return () => clearInterval(timer);
+  }, [working, readRuns]);
+
+  const settings = { ...DEFAULT_SETTINGS, ...project.settings };
+  const images = models.filter((m) => m.kind === 'image');
+  const model = images.find((m) => m.id === settings.model);
+  const recipe = recipeOf(project, model?.maxReferences ?? 14);
+
+  // Returns a message when it could not start.
+  async function make(request) {
+    setStarting(true);
+    try {
+      const started = await startRun(project.id, { model: settings.model, shape: settings.shape, size: settings.size, ...request });
+      setRuns((all) => [started, ...all]);
+      setChosen(started.images[0].id);
+      return null;
+    } catch (err) {
+      return err.message;
+    } finally {
+      setStarting(false);
+    }
+  }
+  async function generate() {
+    const { note, prompt, references } = recipe;
+    const trouble = await make({ note, prompt, references, count: settings.count });
+    setProblem(trouble ?? '');
+    if (trouble) return;
+    glide(() => setOpen(MAKING));
+  }
+  const edit = (from, image, change) => make({
+    count: 1, shape: from.shape, size: from.size, parent: image.id, note: change, references: [asInput(from, image)],
+    prompt: `Edit the attached image: ${change}\n\nKeep everything else in the image the same.`,
+  });
+
+  const made = runs.length > 0;
+  const last = useRef(null); // the panel opened most recently
+  const show = (panel, next) => {
+    if (next[panel]) last.current = panel;
+    glide(() => setOpen(next));
+  };
+  const panels = {
+    made, open, last: last.current,
+    toggle: (panel) => show(panel, togglePanel(open, panel, last.current)),
+    fill: (panel) => show(panel, fillPanel(open, panel)),
+  };
+  const resize = (shares) => {
+    const next = { ...widths, ...shares };
+    setWidths(next);
+    localStorage.setItem(WIDTHS, JSON.stringify(next));
+  };
+
+  // The Add strip's Search goes to the one search box.
+  const box = useRef(null);
+  const findMore = () => {
+    if (!open.search) panels.toggle('search');
+    setTimeout(() => box.current?.select(), 120);
+  };
+
+  const shown = preview?.images[preview.index];
+  return (
+    <div
+      className={`workspace ${made ? 'made' : ''} ${Object.keys(open).filter((panel) => open[panel]).map((panel) => `with-${panel}`).join(' ')}`}
+      style={{ '--search': widths.search && `${widths.search}%`, '--output': widths.output && `${widths.output}%` }}
+    >
+      <SearchPanel
+        project={project} left={left} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
+        change={change} update={update} onRun={run} onUndo={undo}
+        onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
+        locked={lockedSources(models, search.like)} onConnect={onConnect}
+        onPreview={(images, index, e) => setPreview({ found: true, images, index, byMouse: e.detail > 0 })}
+      />
+      {open.canvas ? (
+        <Canvas
+          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} onFindMore={findMore}
+          onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
+        >
+          <GenerateBar
+            settings={settings} models={images} usage={usage} recipe={recipe} boxes={inUse(project).length} busy={starting} problem={problem}
+            onChange={(change) => update((p) => ({ ...p, settings: { ...settings, ...change } }))} onConnect={onConnect} onGenerate={generate}
+          />
+        </Canvas>
+      ) : <aside className="folded-canvas" aria-label="Canvas, folded"><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>}
+      {made && (
+        <Output
+          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit}
+          onOpen={() => panels.toggle('output')}
+        />
+      )}
+      {open.canvas && open.search && <Border side="search" panels={panels} onResize={resize} />}
+      {open.canvas && open.output && <Border side="output" panels={panels} onResize={resize} />}
+      {shown && (
+        <Preview
+          image={shown} preview={preview} project={project}
+          onMove={(step) => setPreview((v) => ({ ...v, index: (v.index + step + v.images.length) % v.images.length }))}
+          onAdd={() => change((p) => toggleImage(p, shown))}
+          onClose={() => {
+            setPreview(null);
+            // The browser puts focus back on the image. After a mouse click that only leaves a stray outline.
+            if (preview.byMouse) requestAnimationFrame(() => document.activeElement?.blur());
+          }}
+        />
+      )}
+      {unsaved && <p className="toast" role="alert">Not saved. Is the app still running? Trying again…</p>}
+    </div>
+  );
+}
+

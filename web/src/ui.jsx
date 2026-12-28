@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+const PATHS = {
+  x: 'M5 5l14 14M19 5L5 19',
+  check: 'M4 12.5l5.5 5.5L20 6.5',
+  undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',
+  plus: 'M12 4v16M4 12h16',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',
+  down: 'M6 9l6 6 6-6',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  prompt: 'M5 7V4h14v3M12 4v16M9 20h6',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',
+  video: 'M3 6h12v12H3zM15 11l6-4v10l-6-4z',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
+  shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  blank: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z',
+  lens: 'M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6M3 15l4.5-4.5 4 4M20 15.5a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0M19.2 18.2L22 21',
+  swap: 'M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
+  rerun: 'M20 11a8 8 0 1 0-1.5 6M20 4v7h-7',
+  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  out: 'M7 17L17 7M9 7h8v8',
+  settings: 'M10.19 5.24L10.33 2.55L13.67 2.55L13.81 5.24L15.50 5.94L17.51 4.14L19.86 6.49L18.06 8.50L18.76 10.19L21.45 10.33L21.45 13.67L18.76 13.81L18.06 15.50L19.86 17.51L17.51 19.86L15.50 18.06L13.81 18.76L13.67 21.45L10.33 21.45L10.19 18.76L8.50 18.06L6.49 19.86L4.14 17.51L5.94 15.50L5.24 13.81L2.55 13.67L2.55 10.33L5.24 10.19L5.94 8.50L4.14 6.49L6.49 4.14L8.50 5.94zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+};
+
+export function Icon({ name, size = 18, weight = 1.8 }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** Hides a picture that won't load, so only its empty space shows. */
+export const hide = (e) => e.currentTarget.classList.add('lost');
+
+/** The X that takes something away. One click, and Undo brings it back. */
+export function RemoveButton({ label, onClick, className = '', size = 16 }) {
+  return <button type="button" className={`round remove nodrag ${className}`} aria-label={label} title={label} onClick={onClick}><Icon name="x" size={size} weight={2.2} /></button>;
+}
+
+const CARRIED = 'application/x-adtool';
+/** Starts dragging an image that can be dropped on the canvas. `from` is the group it is in, if any. */
+export function carry(e, image, from = '') {
+  e.stopPropagation();
+  e.dataTransfer.setData(CARRIED, JSON.stringify(image));
+  // While dragging, a page can only see the kinds of data. This one lets the canvas tell the image's own group from the others.
+  if (from) e.dataTransfer.setData(`${CARRIED}-${from}`, '1');
+  e.dataTransfer.effectAllowed = 'copyMove';
+}
+export const carried = (e) => {
+  const text = e.dataTransfer.getData(CARRIED);
+  return text ? JSON.parse(text) : null;
+};
+export const cameFrom = (e, box) => e.dataTransfer.types.includes(`${CARRIED}-${box}`);
+
+/** Closes a pop-up on Escape or a press outside it. */
+export function useDismiss(open, close) {
+  const box = useRef(null);
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (e) => e.key === 'Escape' && latest.current();
+    const press = (e) => !box.current?.contains(e.target) && latest.current();
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', press, true);
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('pointerdown', press, true);
+    };
+  }, [open]);
+  return box;
+}
+
+/** A web image that falls back to its small copy when the large one won't load. */
+export function Picture({ image, large, ...rest }) {
+  // A large copy that won't load falls back to the small one. If that fails too, only the empty space shows.
+  const [failed, setFailed] = useState(0);
+  const lost = failed > (large ? 1 : 0);
+  return (
+    <img
+      {...rest} className={lost ? 'lost' : undefined} src={large && !failed ? image.imageUrl : image.thumbUrl}
+      alt={image.title} draggable={false} onError={() => setFailed(failed + 1)}
+    />
+  );
+}
+
+const shown = new Set();
+/** True the first time something is on screen, so it can animate in then and not each time it is drawn again. */
+export function useFirst(id) {
+  const [first] = useState(() => !shown.has(id));
+  useEffect(() => {
+    shown.add(id);
+  }, [id]);
+  return first;
+}
+
+/** Makes a layout change and lets the browser slide from the old layout to the new one. */
+export function glide(change) {
+  if (!document.startViewTransition) return change();
+  const moving = document.startViewTransition(() => flushSync(change));
+  // Rejects when the browser skips the motion, such as in a hidden tab. The change itself still happens.
+  moving.ready.catch(() => {});
+  return undefined;
+}

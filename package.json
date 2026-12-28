@@ -1,0 +1,26 @@
+{
+  "name": "adtool",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "vite build --logLevel warn && node --env-file-if-exists=.env src/server.js",
+    "demo": "vite build --config vite.demo.config.js --logLevel warn",
+    "image-test": "node --env-file-if-exists=.env scripts/compare-references.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource/gloock": "^6.0.0",
+    "@huggingface/transformers": "^4.3.2",
+    "@xyflow/react": "^13.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  }
+}

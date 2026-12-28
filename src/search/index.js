@@ -1,0 +1,123 @@
+import * as serpapi from './providers/serpapi.js';
+import * as met from './providers/met.js';
+import * as rijksmuseum from './providers/rijksmuseum.js';
+import * as artic from './providers/artic.js';
+import * as cleveland from './providers/cleveland.js';
+import * as smithsonian from './providers/smithsonian.js';
+import * as wellcome from './providers/wellcome.js';
+import * as vam from './providers/vam.js';
+import * as mia from './providers/mia.js';
+import * as princeton from './providers/princeton.js';
+import * as commonwealth from './providers/commonwealth.js';
+import * as europeana from './providers/europeana.js';
+import * as googleLens from './providers/google-lens.js';
+import * as serpapiClient from './serpapi-client.js';
+import { NEEDS_KEY, SearchError } from './http.js';
+
+export { NEEDS_KEY, SearchError };
+
+// To add a service: write providers/<name>.js and list it here.
+const providers = new Map([serpapi, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana].map((p) => [p.id, p]));
+
+const ALL_MUSEUMS = 'museums';
+
+// The service behind "search by image". To swap it, point this at another provider that exports
+// label, isConfigured(env), and searchByImage({ image, query, site }, { env, fetch }).
+const imageSearch = googleLens;
+
+const MAX_IMAGE_BYTES = 500_000;
+
+/**
+ * @typedef {object} ImageResult  The one shape the rest of the app sees.
+ * @property {string} id         Stable id, prefixed with the provider
+ * @property {string} title
+ * @property {string} thumbUrl   Small image for the feed
+ * @property {string} imageUrl   Largest image the provider offers
+ * @property {string} pageUrl    Page the image came from
+ * @property {string} source     Site or collection name
+ * @property {string|null} artist
+ * @property {string|null} license
+ * @property {number|null} width
+ * @property {number|null} height
+ *
+ * A provider exports: id, label, kind ('web' or 'museum'), supportsSite, isConfigured(env), and
+ * search({ query, site, page }, { env, fetch }) => { results, hasMore }
+ */
+
+export function listProviders(env = process.env) {
+  const all = { id: ALL_MUSEUMS, label: 'All museums', kind: 'museum', supportsSite: false, isConfigured: () => true };
+  return [all, ...providers.values()].map((p) => ({
+    id: p.id,
+    label: p.label,
+    kind: p.kind,
+    supportsSite: p.supportsSite,
+    configured: p.isConfigured(env),
+  }));
+}
+
+export async function searchImages(
+  { query, site = '', page = 0, provider } = {},
+  { env = process.env, fetch = globalThis.fetch } = {},
+) {
+  const id = provider || env.SEARCH_PROVIDER || 'serpapi';
+  const p = id === ALL_MUSEUMS ? museums : providers.get(id);
+  if (!p) throw new SearchError(`Unknown search provider "${id}"`, 400);
+  if (!query?.trim()) throw new SearchError('Type something to search for', 400);
+  if (!Number.isInteger(page) || page < 0) throw new SearchError('Invalid page', 400);
+  checkSite(site);
+  if (site && !p.supportsSite) throw new SearchError(`${p.label} can't be limited to one site`, 400);
+  if (!p.isConfigured(env)) throw new SearchError(`${p.label} needs an API key. Add yours in Settings`, NEEDS_KEY);
+
+  const { results, hasMore, unavailable = [] } = await p.search({ query: query.trim(), site, page }, { env, fetch });
+  return { provider: id, query: query.trim(), site, page, results, hasMore, unavailable };
+}
+
+/** Finds images that look like `image` (JPEG bytes). Words are optional and steer the matches. */
+export async function searchByImage(
+  { image, query = '', site = '' } = {},
+  { env = process.env, fetch = globalThis.fetch } = {},
+) {
+  if (image?.[0] !== 0xff || image[1] !== 0xd8) throw new SearchError('Add a JPEG image to search with', 400);
+  if (image.length > MAX_IMAGE_BYTES) throw new SearchError('That image is too large', 413);
+  checkSite(site);
+  if (!imageSearch.isConfigured(env)) throw new SearchError(`${imageSearch.label} needs an API key. Add yours in Settings`, NEEDS_KEY);
+
+  const { results, hasMore } = await imageSearch.searchByImage({ image, query: query.trim(), site }, { env, fetch });
+  return { query: query.trim(), site, results, hasMore, unavailable: [] };
+}
+
+/** The web search allowance: { left, perMonth }, or nulls when there is no key. */
+export async function getSearchesLeft({ env = process.env, fetch = globalThis.fetch } = {}) {
+  if (!serpapiClient.isConfigured(env)) return { left: null, perMonth: null };
+  return serpapiClient.searchesLeft({ env, fetch });
+}
+
+function checkSite(site) {
+  if (site && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(site)) {
+    throw new SearchError('Site must look like pinterest.com', 400);
+  }
+}
+
+// Searches every museum at once and mixes the results, so no single museum fills the top of the feed.
+const museums = {
+  label: 'All museums',
+  supportsSite: false,
+  isConfigured: () => true,
+  async search(params, deps) {
+    const list = [...providers.values()].filter((p) => p.kind === 'museum' && p.isConfigured(deps.env));
+    const settled = await Promise.allSettled(list.map((p) => p.search(params, deps)));
+    const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
+    if (!ok.length) throw new SearchError('None of the museums answered. Try again in a moment.');
+
+    const results = [];
+    const longest = Math.max(...ok.map((r) => r.results.length));
+    for (let i = 0; i < longest; i++) {
+      for (const r of ok) if (r.results[i]) results.push(r.results[i]);
+    }
+    return {
+      results,
+      hasMore: ok.some((r) => r.hasMore),
+      unavailable: list.filter((_, i) => settled[i].status === 'rejected').map((p) => p.label),
+    };
+  },
+};

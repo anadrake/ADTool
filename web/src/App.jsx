@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import * as api from './api.js';
+import { Nav } from './Nav.jsx';
+import { addOwnImages, addPrompt, newProject, searchByImage, startSearch, upgrade } from './project.js';
+import { Settings } from './Settings.jsx';
+import { Start } from './Start.jsx';
+import { glide } from './ui.jsx';
+import { Workspace } from './Workspace.jsx';
+
+const TABS = 'adtool-tabs';
+const LOOK = 'adtool-look';
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+const BASE = import.meta.env.BASE_URL; // '/', except in the demo
+const idFromAddress = () => location.pathname.slice(BASE.length - 1).match(/^\/p\/([\w-]+)$/)?.[1];
+
+export function App() {
+  const [project, setProject] = useState(null);
+  const [error, setError] = useState('');
+  const [settings, setSettings] = useState(false);
+  const [models, setModels] = useState([]);
+  const [usage, setUsage] = useState(null);
+  const [tabs, setTabs] = useState(() => JSON.parse(localStorage.getItem(TABS)) ?? []); // { id, name, picture }
+
+  const [look, setLook] = useLook();
+
+  useEffect(() => localStorage.setItem(TABS, JSON.stringify(tabs)), [tabs]);
+  const dropTab = useCallback((id) => setTabs((all) => all.filter((t) => t.id !== id)), []);
+  // An open project adds itself, and keeps its name and picture up to date.
+  const keepTab = useCallback((tab) => setTabs((all) => (all.some((t) => t.id === tab.id) ? all.map((t) => (t.id === tab.id ? tab : t)) : [...all, tab])), []);
+
+  const open = useCallback(async (id) => {
+    try {
+      const next = id ? upgrade(await api.loadProject(id)) : null;
+      glide(() => setProject(next));
+      setError('');
+    } catch (err) {
+      setProject(null);
+      setError(err.message);
+      if (err.status === 404) dropTab(id);
+    }
+  }, [dropTab]);
+
+  useEffect(() => {
+    api.listModels().then(setModels, () => {});
+    api.getUsage().then(setUsage, () => {});
+  }, []);
+  useEffect(() => {
+    const go = () => open(idFromAddress());
+    go();
+    addEventListener('popstate', go);
+    return () => removeEventListener('popstate', go);
+  }, [open]);
+
+  async function begin(name, { query, text, images, like, match }) {
+    let p = newProject(name);
+    if (query) p = startSearch(p, { query });
+    if (like) p = searchByImage(p, like, match);
+    if (text) p = addPrompt(p, text);
+    if (images) p = addOwnImages(p, images);
+    try {
+      await api.saveProject(p);
+    } catch (err) {
+      return setError(err.message);
+    }
+    history.pushState(null, '', `${BASE}p/${p.id}`);
+    setError('');
+    return glide(() => setProject(p));
+  }
+
+  const visit = (path) => {
+    history.pushState(null, '', BASE + path);
+    open(idFromAddress());
+  };
+
+  function closeTab(id) {
+    const at = tabs.findIndex((t) => t.id === id);
+    const next = tabs[at + 1] ?? tabs[at - 1];
+    dropTab(id);
+    if (id === project.id) visit(next ? `p/${next.id}` : '');
+  }
+
+  return (
+    <div className="app" data-look={look}>
+      {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onClose={closeTab} onHome={() => visit('')} />}
+      {project ? (
+        <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} />
+      ) : (
+        <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
+      )}
+      <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
+    </div>
+  );
+}
+
+/** Light or dark. Follows the computer until one is picked here. */
+function useLook() {
+  const [picked, setPicked] = useState(() => localStorage.getItem(LOOK));
+  const [dark, setDark] = useState(DARK.matches);
+  useEffect(() => {
+    const follow = () => setDark(DARK.matches);
+    DARK.addEventListener('change', follow);
+    return () => DARK.removeEventListener('change', follow);
+  }, []);
+  const pick = (look) => {
+    localStorage.setItem(LOOK, look);
+    glide(() => setPicked(look));
+  };
+  return [picked ?? (dark ? 'dark' : 'light'), pick];
+}
+
+/** Saves a project a moment after each change, one save at a time, and reports trouble. */
+export function useAutosave(project) {
+  const [failed, setFailed] = useState(false);
+  const state = useRef({ saved: project, latest: project, busy: false });
+  state.current.latest = project;
+
+  const flush = useCallback(async () => {
+    const s = state.current;
+    if (s.busy || s.saved === s.latest) return;
+    s.busy = true;
+    const sending = s.latest;
+    try {
+      await api.saveProject({ ...sending, updatedAt: Date.now() });
+      s.saved = sending;
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+    s.busy = false;
+    if (s.saved !== s.latest) setTimeout(flush, s.saved === sending ? 0 : 3000);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(flush, 400);
+    return () => clearTimeout(timer);
+  }, [project, flush]);
+  useEffect(() => {
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', flush);
+      flush();
+    };
+  }, [flush]);
+  return failed;
+}

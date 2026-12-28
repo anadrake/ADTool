@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import { connectModel, setLimit } from './api.js';
+import { Icon, useDismiss } from './ui.jsx';
+
+const STEP = 5;
+const LOOKS = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']];
+
+export function Settings({ look, onLook, open, onOpen, models, onModels, usage, onUsage }) {
+  const box = useDismiss(open, () => onOpen(false));
+  const limitTo = (limit) => setLimit(limit).then(onUsage, () => {});
+  const update = (id, connected) => onModels((all) => all.map((m) => (m.id === id ? { ...m, connected } : m)));
+
+  const list = (kind) => models.filter((m) => m.kind === kind).map((m) => <Model key={m.id} model={m} onChange={(connected) => update(m.id, connected)} />);
+
+  return (
+    <div className="settings" ref={box}>
+      {open && (
+        <section aria-label="Settings">
+          <h2>Settings</h2>
+          <h3>Appearance</h3>
+          <div className="looks" role="group" aria-label="Appearance">
+            {LOOKS.map(([id, label, icon]) => (
+              <button key={id} type="button" aria-pressed={look === id} onClick={() => onLook(id)}><Icon name={icon} weight={2} />{label}</button>
+            ))}
+          </div>
+          <h3>Models</h3>
+          {list('image')}
+          {usage && (
+            <div className="limit" role="group" aria-label="Monthly limit">
+              <b>Monthly limit</b>
+              <button type="button" className="round" aria-label="Lower the limit" disabled={usage.limit < STEP} onClick={() => limitTo(usage.limit - STEP)}>−</button>
+              <output>${usage.limit}</output>
+              <button type="button" className="round" aria-label="Raise the limit" onClick={() => limitTo(usage.limit + STEP)}>+</button>
+            </div>
+          )}
+          {models.some((m) => m.kind === 'search') && <h3>Search</h3>}
+          {list('search')}
+          <small className="kept">Keys are saved only on this computer.</small>
+        </section>
+      )}
+      <button type="button" className="round" aria-label="Settings" aria-expanded={open} onClick={() => onOpen(!open)}><Icon name="settings" size={22} /></button>
+    </div>
+  );
+}
+
+function Model({ model, onChange }) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [adding, setAdding] = useState(false);
+  const page = model.keyPage;
+
+  async function send(value) {
+    setBusy(true);
+    setProblem('');
+    try {
+      const { connected } = await connectModel(model.id, value);
+      setKey('');
+      setAdding(false);
+      onChange(connected);
+    } catch (err) {
+      setProblem(err.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="model">
+      <div>
+        <i className={model.connected ? 'on' : ''} />
+        <span><b>{model.label}</b><small>{model.connected ? 'Connected, your key' : (model.use ?? 'Not connected')}</small></span>
+        {model.connected
+          ? <button type="button" disabled={busy} onClick={() => send('')}>Remove</button>
+          : <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add Key</button>}
+      </div>
+      {adding && (
+        <>
+          <a href={page.url} target="_blank" rel="noreferrer">Get a Key from {page.name}<Icon name="out" size={16} /></a>
+          <form onSubmit={(e) => { e.preventDefault(); send(key.trim()); }}>
+            <input type="password" autoFocus autoComplete="off" aria-label={`${model.label} API key`} placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} />
+            <button disabled={busy || !key.trim()}>{busy ? 'Checking…' : 'Connect'}</button>
+          </form>
+        </>
+      )}
+      {problem && <p className="problem" role="alert">{problem}</p>}
+    </div>
+  );
+}
