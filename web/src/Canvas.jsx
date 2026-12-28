@@ -3,7 +3,7 @@ import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyfl
 import { addFiles, LIKE_COST } from './api.js';
 import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
-import { SketchPad } from './Sketch.jsx';
+import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
 const nodeTypes = { box: Box };
@@ -205,28 +205,30 @@ const FOLLOW = [['loosely', 'Loosely', 'Just the rough layout'], ['closely', 'Cl
 function Sketch({ box, change }) {
   const [problem, setProblem] = useState('');
   const edit = (what) => change((p) => editBox(p, box.id, what));
+  const steps = useSteps({ ink: box.ink ?? '', picture: box.picture }, edit);
   async function upload(files) {
     setProblem('');
     try {
       const [picture] = await addFiles(files);
-      edit({ picture });
+      steps.set({ picture });
     } catch (err) {
       setProblem(err.message);
     }
   }
   return (
-    <>
-      <SketchPad ink={box.ink} picture={box.picture} onInk={(ink) => edit({ ink })} />
+    <div ref={steps.area}>
+      <div className="steps"><StepButtons steps={steps} /></div>
+      <SketchPad ink={box.ink} picture={box.picture} onInk={(ink) => steps.set({ ink })} />
       <div className="follow">
         <div role="group" aria-label="How closely to follow it">
           {FOLLOW.map(([id, label, hint]) => <button key={id} type="button" className="nodrag" title={hint} aria-pressed={(box.follow ?? 'loosely') === id} onClick={() => edit({ follow: id })}>{label}</button>)}
         </div>
         {box.ink || box.picture
-          ? <button type="button" className="nodrag" onClick={() => edit({ ink: '', picture: undefined })}>Clear</button>
+          ? <button type="button" className="nodrag" onClick={() => steps.set({ ink: '', picture: undefined })}>Clear</button>
           : <label className="nodrag">Upload<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} /></label>}
       </div>
       {problem && <small className="problem" role="alert">{problem}</small>}
-    </>
+    </div>
   );
 }
 

@@ -320,7 +320,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 /* In a short window everything moves closer together, so the words still fit above the bottom bar. */
 @media (max-height: 700px) {
   .strip { font-size: 12px; }
-  .strip > span { display: none; }
+  .strip > span { padding: 4px 0 1px; }
   .strip button, .strip label { gap: 2px; height: 46px; }
   .strip svg { width: 18px; height: 18px; }
 }
@@ -507,9 +507,7 @@ button.quiet:disabled { opacity: .5; }
 .shelf li:hover .remove, .shelf .remove:focus-visible { opacity: 1; }
 .library > textarea { height: 190px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--ct); font-size: 17px; resize: vertical; }
 .library > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 0; }
-.library > footer button { height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; }
-.library > footer button:not(.accent) { background: var(--ct); }
-.library > footer button:disabled:not(.accent) { opacity: .5; }
+.library > footer button:not(.round) { height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; }
 .start section > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
 .start section > header h2 { margin: 0; }
 .start .shelves section { margin-top: 0; }
@@ -523,6 +521,10 @@ button.quiet:disabled { opacity: .5; }
 .pad svg, .paper svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pad > img, .paper > img { width: 100%; height: 100%; object-fit: contain; }
 .pad > span { position: absolute; inset: 0; display: grid; place-items: center; color: #6b6878; font-size: 15px; pointer-events: none; }
+/* In the header of the box, beside its bookmark. */
+.box .steps { position: absolute; top: 9px; right: 42px; display: flex; }
+.box .steps .round { width: 32px; height: 32px; background: none; box-shadow: none !important; }
+.box .steps .round:hover:enabled { background: var(--ct-hover); }
 .follow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .follow > div { display: flex; padding: 3px; border-radius: 999px; background: var(--ct); }
 .follow :is(button, label) { display: grid; place-items: center; height: 30px; padding: 0 13px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer; }

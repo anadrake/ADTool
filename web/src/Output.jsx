@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SaveButton } from './Library.jsx';
 import { PanelButton } from './Panels.jsx';
-import { Ink, lessInk, MARK } from './Sketch.jsx';
+import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
 import { zip } from './zip.js';
 
@@ -100,6 +100,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
   const [problem, setProblem] = useState('');
   const [ink, setInk] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const marks = useSteps({ ink }, (to) => setInk(to.ink));
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
   const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
@@ -112,9 +113,9 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
   };
   return (
     <div className="large">
-      <figure className={image.status}>
+      <figure ref={marks.area} className={image.status}>
         {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
-        {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={setInk} />}
+        {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">Making your image…</p></div>}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}
         {image.status === 'done' && (
@@ -122,7 +123,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
             {version > 1 && <b>Version {version}</b>}
             <div className="draw">
               <button type="button" className="round" aria-label="Draw on the image" title="Draw where it should change" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}><Icon name="pencil" size={17} /></button>
-              {ink && <button type="button" className="round" aria-label="Take back the last line" title="Undo the last line" onClick={() => setInk(lessInk(ink))}><Icon name="undo" size={16} /></button>}
+              {(drawing || ink) && <StepButtons steps={marks} />}
             </div>
             <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />
             <a className="round" href={image.url} download={nameOf(project, runs, image)} aria-label="Download"><Icon name="download" size={17} /></a>

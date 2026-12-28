@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addFiles } from './api.js';
+import { Icon } from './ui.jsx';
 
 export const WIDE = 480;
 export const HIGH = 360;
@@ -50,8 +51,66 @@ export function Ink({ ink, ...rest }) {
   );
 }
 
-/** Takes back the last line. */
-export const lessInk = (ink) => ink.slice(0, Math.max(0, ink.lastIndexOf('M')));
+/** The same drawing without its last line. */
+const lessInk = (ink) => ink.slice(0, Math.max(0, ink.lastIndexOf('M')));
+
+/**
+ * Undo and redo for one drawing, `{ ink, picture }`. Command + Z works after a press inside `area`, until a press outside it.
+ * A drawing from an earlier visit has no steps yet, so its lines come off one by one.
+ */
+export function useSteps(drawing, onChange) {
+  const [steps, setSteps] = useState({ past: [], future: [] });
+  const area = useRef(null);
+  const latest = useRef();
+  const isNow = (d) => (d.ink ?? '') === (drawing.ink ?? '') && d.picture?.id === drawing.picture?.id;
+  // The canvas has its own Undo, which can already have taken a step back.
+  const past = steps.past.slice(0, steps.past.findLastIndex((d) => !isNow(d)) + 1);
+  const back = past.at(-1) ?? (drawing.ink ? { ...drawing, ink: lessInk(drawing.ink) } : null);
+  const next = steps.future.at(-1) ?? null;
+  const set = (what) => {
+    const { drawing: now, past: before, onChange: tell } = latest.current;
+    setSteps({ past: [...before.slice(-99), now], future: [] });
+    tell({ ...now, ...what });
+  };
+  const undo = () => {
+    if (!back) return;
+    setSteps({ past: past.slice(0, -1), future: [...steps.future, drawing] });
+    onChange(back);
+  };
+  const redo = () => {
+    if (!next) return;
+    setSteps({ past: [...past, drawing], future: steps.future.slice(0, -1) });
+    onChange(next);
+  };
+  latest.current = { drawing, past, onChange, undo, redo };
+
+  useEffect(() => {
+    let active = false;
+    const press = (e) => { active = Boolean(area.current?.contains(e.target)); };
+    const key = (e) => {
+      if (!active || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
+      if (e.target.closest?.('textarea, input:not([type=file])')) return;
+      e.preventDefault();
+      latest.current[e.shiftKey ? 'redo' : 'undo']();
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('keydown', key);
+    };
+  }, []);
+  return { area, set, undo: back && undo, redo: next && redo };
+}
+
+export function StepButtons({ steps }) {
+  return (
+    <>
+      <button type="button" className="round nodrag" aria-label="Undo" title="Undo (Command + Z)" disabled={!steps.undo} onClick={steps.undo}><Icon name="undo" size={16} /></button>
+      <button type="button" className="round nodrag" aria-label="Redo" title="Redo (Shift + Command + Z)" disabled={!steps.redo} onClick={steps.redo}><Icon name="redo" size={16} /></button>
+    </>
+  );
+}
 
 /** Turns a drawing into a picture file that a model can see, and returns it as a canvas image. */
 export async function sketchToImage({ ink = '', picture }) {

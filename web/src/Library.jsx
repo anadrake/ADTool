@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import { isSketch, keyOf, kindOf, nameOfBox } from './project.js';
-import { Ink, lessInk, SketchPad } from './Sketch.jsx';
+import { Ink, SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, carryBox, hide, Icon, Picture, RemoveButton, useDismiss, when } from './ui.jsx';
 
 const KINDS = [
@@ -114,18 +114,19 @@ function Make({ kind, onSave, onBack, onClose }) {
   const [text, setText] = useState('');
   const [ink, setInk] = useState('');
   const sketch = kind === 'sketches';
+  const steps = useSteps({ ink }, (to) => setInk(to.ink));
   return (
-    <section className="library" aria-label="Library">
+    <section ref={steps.area} className="library" aria-label="Library">
       <header>
         <button type="button" className="round" aria-label="Back to the Library" title="Back" onClick={onBack}><Icon name="left" size={16} weight={2.4} /></button>
         <h2>{sketch ? 'New Sketch' : 'New Prompt'}</h2>
         <button type="button" className="round shut-library" aria-label="Close the Library" title="Close" onClick={onClose}><Icon name="x" size={14} weight={2.2} /></button>
       </header>
       {sketch
-        ? <SketchPad ink={ink} onInk={setInk} />
+        ? <SketchPad ink={ink} onInk={(to) => steps.set({ ink: to })} />
         : <textarea autoFocus aria-label="Prompt" placeholder="Describe the image you want" value={text} onChange={(e) => setText(e.target.value)} />}
       <footer>
-        {sketch && <button type="button" disabled={!ink} onClick={() => setInk(lessInk(ink))}>Undo</button>}
+        {sketch && <StepButtons steps={steps} />}
         <button type="button" className="accent" disabled={sketch ? !ink : !text.trim()} onClick={() => onSave(sketch ? { name: 'Sketch', ink } : { name: 'Prompt', text: text.trim() })}>Save to Library</button>
       </footer>
     </section>
