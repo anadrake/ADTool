@@ -818,6 +818,8 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 
 /* The tint depends on what it lies on: glass, white, or nothing. */
 :is(.round, .panel-button, .shut-tab, .choose, button.quiet) { --over: var(--over-glass); }
+/* On the canvas screens these are solid grey or white, so they darken. */
+:where([data-look=light]:has(> .nav)) :is(.round, .panel-button, .shut-tab, .choose, button.quiet) { --over: var(--over-flat); }
 :is(.tabs, .picker-tabs) [aria-pressed=true] { --over: var(--over-white); }
 :is(.tab, .folded, .make > button, .choice > button:first-child, .ways b, .title b) { --over: transparent !important; }
 .nav li:hover, .choice:has(> button:first-child:is(:hover, :focus-visible)) { --tint: var(--over-flat); }
@@ -826,6 +828,8 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 .card:is(:hover, :focus-visible) { --tint: var(--over-glass); }
 .ways button::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--over-glass); opacity: 0; transition: opacity .45s; }
 .ways button[aria-pressed=true]::after { background: var(--over-white); }
+/* What is selected on the dark front screen is light glass already, so it darkens and its ink is lighter. */
+[data-look=dark] .start :is(.ways, .tabs) [aria-pressed=true] { --ink1: #a6dfff; --ink2: #f6c4ff; --over: rgb(16 10 34 / .42); --over-white: var(--over); }
 .ways button:is(:hover, :focus-visible)::after { opacity: 1; }
 
 :is(.card, .small, .shelf button, .ready button, .box .open, .folded) img { transition: filter .4s, opacity .16s; }
