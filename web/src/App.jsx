@@ -57,7 +57,8 @@ export function App() {
     return () => removeEventListener('popstate', go);
   }, [open]);
 
-  async function begin(name, { query, text, images, like, match, box }) {
+  /** Starts a project. It is named later, on the canvas. */
+  async function begin({ query, text, images, like, match, box }, name) {
     let p = newProject(name);
     if (query) p = startSearch(p, { query });
     if (like) p = searchByImage(p, like, match);

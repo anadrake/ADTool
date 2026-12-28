@@ -15,7 +15,6 @@ const WAYS = [
 ];
 
 export function Start({ look, error, onBegin, onOpen, onDelete }) {
-  const [name, setName] = useState('');
   const [way, setWay] = useState('search');
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
@@ -56,20 +55,20 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
   // Blank needs nothing more, so it opens at once.
   function choose(id) {
     setProblem('');
-    if (id === 'blank') onBegin(name, {});
+    if (id === 'blank') onBegin({});
     else setWay(id);
   }
 
   function submit(e) {
     e.preventDefault();
     const words = text.trim();
-    if (words) onBegin(name, way === 'search' ? { query: words } : { text: words });
+    if (words) onBegin(way === 'search' ? { query: words } : { text: words });
   }
 
   async function upload(files) {
     if (!files.length) return;
     try {
-      onBegin(name, { images: await addFiles(files) });
+      onBegin({ images: await addFiles(files) });
     } catch (err) {
       setProblem(err.message);
     }
@@ -81,10 +80,6 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
       <main>
         <h1>I want to make <MakePicker open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>
-          <label className="name">
-            <span>Project name</span>
-            <input value={name} placeholder="Untitled project" onChange={(e) => setName(e.target.value)} />
-          </label>
           <div className="ways" role="group" aria-label="Start with">
             {WAYS.map((w) => (
               <button key={w.id} type="button" aria-pressed={w.id === 'blank' ? undefined : way === w.id} onClick={() => choose(w.id)}>
@@ -116,7 +111,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
               </form>
             )}
           </div>
-          <DemoNote onTry={(query) => onBegin(name || query, { query })} />
+          <DemoNote onTry={(query) => onBegin({ query }, query)} />
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
           {(projects.length > 0 || saved) && (
             <section>
@@ -131,7 +126,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
                 )}
               </header>
               {shelf && saved ? (
-                <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin(name, { box })} /></div>
+                <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin({ box })} /></div>
               ) : (
                 <Cards>
                   {projects.map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
@@ -145,7 +140,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
       <Presence when={byImage}>
         <ImageSearch
           ready={projects.flatMap((p) => p.pictures.map((url) => ({ id: url, title: `an image from ${p.name}`, thumbUrl: url, imageUrl: url })))} readyLabel="Or use one from your projects"
-          onSearch={(like, match) => onBegin(name, { like, match })} onClose={() => setByImage(false)}
+          onSearch={(like, match) => onBegin({ like, match })} onClose={() => setByImage(false)}
         />
       </Presence>
     </div>

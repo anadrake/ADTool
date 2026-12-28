@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewport } from '@xyflow/react';
 import { addFiles, LIKE_COST } from './api.js';
-import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, USES, usesOf, useWords, widthOf } from './project.js';
+import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
@@ -207,7 +207,8 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
         <input
           className="project-name" aria-label="Project name" value={project.name}
           onChange={(e) => update((p) => ({ ...p, name: e.target.value }))}
-          onBlur={() => !project.name.trim() && update((p) => ({ ...p, name: 'Untitled project' }))}
+          onBlur={() => !project.name.trim() && update((p) => ({ ...p, name: UNNAMED }))}
+          onFocus={(e) => project.name === UNNAMED && e.currentTarget.select()}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
         {!panels.open.search && onUndo && <button type="button" className="round" aria-label="Undo" title="Undo" onClick={onUndo}><Icon name="undo" size={16} /></button>}

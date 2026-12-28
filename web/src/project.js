@@ -12,9 +12,11 @@ const search = (start) => ({
   id: uid(), query: '', ran: '', sources: DEFAULT_SOURCES, ranSources: [], page: 0, more: [], missing: [], results: [], gone: [], into: null, ...start,
 });
 
-export function newProject(name) {
+export const UNNAMED = 'Untitled project';
+
+export function newProject(name = '') {
   const now = Date.now();
-  return { id: uid(), name: name.trim() || 'Untitled project', createdAt: now, updatedAt: now, searches: [search()], boxes: [] };
+  return { id: uid(), name: name.trim() || UNNAMED, createdAt: now, updatedAt: now, searches: [search()], boxes: [] };
 }
 
 /** Brings a project saved by an older version up to date: it could hold several searches and unticked boxes. */

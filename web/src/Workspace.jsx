@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, givesStyle, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage } from './project.js';
+import { bringBack, fillSearch, givesStyle, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 
@@ -37,7 +37,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   latest.current = project;
   const unsaved = useAutosave(project);
 
-  const name = project.name.trim() || 'Untitled project';
+  const name = project.name.trim() || UNNAMED;
   const picture = project.boxes.find((b) => b.images?.length)?.images[0].thumbUrl ?? null;
   useEffect(() => onTab({ id: initial.id, name, picture }), [onTab, initial.id, name, picture]);
 
