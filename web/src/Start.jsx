@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
 import { moveBackground } from './background.js';
 import { DemoNote } from './demo.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
-import { hide, Icon, useDismiss } from './ui.jsx';
+import { LibraryContext, Shelves } from './Library.jsx';
+import { hide, Icon, useDismiss, when } from './ui.jsx';
 
 const WAYS = [
   { id: 'prompt', label: 'Prompt', hint: 'Describe an image', icon: 'prompt' },
@@ -19,6 +20,8 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
   const [problem, setProblem] = useState('');
   const [projects, setProjects] = useState([]);
   const [deleted, setDeleted] = useState(null);
+  const [shelf, setShelf] = useState(''); // the Library's open tab, or '' for the projects
+  const saved = useContext(LibraryContext).items.length > 0;
   const [byImage, setByImage] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const canvas = useRef(null);
@@ -111,12 +114,24 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
           )}
           <DemoNote onTry={(query) => onBegin(name || query, { query })} />
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
-          {projects.length > 0 && (
+          {(projects.length > 0 || saved) && (
             <section>
-              <h2>Pick up where you left off</h2>
-              <ul className="projects">
-                {projects.map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
-              </ul>
+              <header>
+                <h2>Pick up where you left off</h2>
+                {saved && (
+                  <div className="tabs" role="group" aria-label="Show">
+                    <button type="button" aria-pressed={!shelf} onClick={() => setShelf('')}>Projects</button>
+                    <button type="button" aria-pressed={Boolean(shelf)} onClick={() => setShelf('all')}>Library</button>
+                  </div>
+                )}
+              </header>
+              {shelf && saved ? (
+                <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin(name, { box })} /></div>
+              ) : (
+                <ul className="projects">
+                  {projects.map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
+                </ul>
+              )}
             </section>
           )}
         </div>
@@ -157,13 +172,6 @@ function Card({ project, onOpen, onCopy, onDelete }) {
       </div>
     </li>
   );
-}
-
-function when(time) {
-  const day = (t) => new Date(t).setHours(0, 0, 0, 0);
-  const days = Math.round((day(Date.now()) - day(time)) / 86_400_000);
-  if (days < 2) return days ? 'Yesterday' : 'Today';
-  return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 /** The word in the title that opens into a list. The rest of the screen steps aside while it is open. */

@@ -13,6 +13,9 @@ export const saveProject = (project) => ask(`/api/projects/${project.id}`, json(
 export const copyProject = (id) => ask(`/api/projects/${id}`, json('POST', { action: 'copy' }));
 export const deleteProject = (id) => ask(`/api/projects/${id}`, { method: 'DELETE' });
 export const restoreProject = (id) => ask(`/api/projects/${id}`, json('POST', { action: 'restore' }));
+export const listLibrary = () => ask('/api/library');
+export const saveToLibrary = (item) => ask('/api/library', json('POST', item));
+export const removeFromLibrary = (id) => ask(`/api/library/${id}`, { method: 'DELETE' });
 export const searchesLeft = () => ask('/api/searches-left');
 /** Every service that needs a key: the image models, and the search services. */
 export const listModels = () => ask('/api/models');

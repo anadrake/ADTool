@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
+import { LibraryContext, useLibrary } from './Library.jsx';
 import { Nav } from './Nav.jsx';
-import { addOwnImages, addPrompt, newProject, searchByImage, startSearch, upgrade } from './project.js';
+import { addOwnImages, addPrompt, newProject, placeBox, searchByImage, startSearch, upgrade } from './project.js';
 import { Settings } from './Settings.jsx';
 import { Start } from './Start.jsx';
 import { glide } from './ui.jsx';
@@ -22,6 +23,7 @@ export function App() {
   const [tabs, setTabs] = useState(() => JSON.parse(localStorage.getItem(TABS)) ?? []); // { id, name, picture }
 
   const [look, setLook] = useLook();
+  const library = useLibrary();
 
   useEffect(() => localStorage.setItem(TABS, JSON.stringify(tabs)), [tabs]);
   const dropTab = useCallback((id) => setTabs((all) => all.filter((t) => t.id !== id)), []);
@@ -51,12 +53,13 @@ export function App() {
     return () => removeEventListener('popstate', go);
   }, [open]);
 
-  async function begin(name, { query, text, images, like, match }) {
+  async function begin(name, { query, text, images, like, match, box }) {
     let p = newProject(name);
     if (query) p = startSearch(p, { query });
     if (like) p = searchByImage(p, like, match);
     if (text) p = addPrompt(p, text);
     if (images) p = addOwnImages(p, images);
+    if (box) p = placeBox(p, box);
     try {
       await api.saveProject(p);
     } catch (err) {
@@ -80,15 +83,17 @@ export function App() {
   }
 
   return (
-    <div className="app" data-look={look}>
-      {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onClose={closeTab} onHome={() => visit('')} />}
-      {project ? (
-        <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} />
-      ) : (
-        <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
-      )}
-      <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
-    </div>
+    <LibraryContext value={library}>
+      <div className="app" data-look={look}>
+        {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onClose={closeTab} onHome={() => visit('')} />}
+        {project ? (
+          <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} onOpenProject={(id) => visit(`p/${id}`)} onHome={() => visit('')} />
+        ) : (
+          <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
+        )}
+        <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
+      </div>
+    </LibraryContext>
   );
 }
 

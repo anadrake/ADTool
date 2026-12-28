@@ -3,11 +3,11 @@ import { LIKE_COST, SOURCES } from './api.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { PanelButton } from './Panels.jsx';
-import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
+import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
-  const { project, panels } = props;
+  const { project, panels, shelf } = props;
   if (!panels.open.search) return <Rail search={searchOf(project)} panels={panels} />;
   return (
     <section className="searches" aria-label="Search">
@@ -16,6 +16,7 @@ export function SearchPanel(props) {
         <PanelButton panel="search" panels={panels} />
       </header>
       <Search key={searchOf(project).id} {...props} />
+      {shelf}
       {isAlone(panels.open, 'search') && <Summary project={project} onStart={() => panels.toggle('canvas')} />}
     </section>
   );
@@ -183,7 +184,7 @@ function Summary({ project, onStart }) {
       {boxes.slice(0, 4).map((b) => (
         <div key={b.id}>
           <h3>{b.images && !isGroup(b) ? 'Image' : b.name}</h3>
-          {b.images ? <span>{b.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span> : <p>{b.text}</p>}
+          {b.images ? <span>{b.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span> : isSketch(b) ? <p>Your drawing</p> : <p>{b.text}</p>}
         </div>
       ))}
       <button type="button" className="accent" onClick={onStart}>Go to Canvas<i>{boxes.length}</i></button>

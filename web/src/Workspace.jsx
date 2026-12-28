@@ -3,25 +3,28 @@ import { useAutosave } from './App.jsx';
 import { describeStyle, findLike, listRuns, lockedSources, searchesLeft, searchSources, SOURCES, startRun } from './api.js';
 import { Canvas } from './Canvas.jsx';
 import { DEFAULT_SETTINGS, GenerateBar } from './Generate.jsx';
+import { Library } from './Library.jsx';
 import { asInput, Output } from './Output.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
+import { fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
+import { markImage, sketchToImage } from './Sketch.jsx';
 import { glide } from './ui.jsx';
 
 const SCALE = 'adtool-image-size';
 const WIDTHS = 'adtool-panel-widths';
 const isBusy = (runs) => runs.some((r) => r.images.some((i) => i.status === 'working'));
 
-export function Workspace({ initial, models, usage, onUsage, onConnect, onTab }) {
+export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, onOpenProject, onHome }) {
   const [project, setProject] = useState(initial);
   const [open, setOpen] = useState(() => (isBlank(initial) ? BLANK : START));
   const [left, setLeft] = useState(null);
   const [credits, setCredits] = useState(null);
   const [status, setStatus] = useState({}); // search id: { busy }, { museums } while only those are awaited, or { error }
   const [preview, setPreview] = useState(null); // { found: from a search, images, index }
+  const [shelf, setShelf] = useState(false); // the Library, over the search panel
   const [past, setPast] = useState([]);
   const [scale, setScale] = useState(() => Number(localStorage.getItem(SCALE)) || 1);
   const [widths, setWidths] = useState(() => JSON.parse(localStorage.getItem(WIDTHS)) ?? {}); // percent of the window
@@ -162,15 +165,33 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab })
   }
   async function generate() {
     const { note, prompt, references } = recipe;
-    const trouble = await make({ note, prompt, references, count: settings.count });
+    // Drawings are turned into pictures now. The button stays off meanwhile.
+    setStarting(true);
+    let trouble;
+    try {
+      const pictures = await Promise.all(references.map((r) => (r.ink === undefined ? r : sketchToImage(r))));
+      trouble = await make({ note, prompt, references: pictures, count: settings.count });
+    } catch (err) {
+      setStarting(false);
+      trouble = err.message;
+    }
     setProblem(trouble ?? '');
     if (trouble) return;
     glide(() => setOpen(MAKING));
   }
-  const edit = (from, image, change) => make({
-    count: 1, shape: from.shape, size: from.size, parent: image.id, note: change, references: [asInput(from, image)],
-    prompt: `Edit the attached image: ${change}\n\nKeep everything else in the image the same.`,
-  });
+  // `ink` is what was drawn on the image, if anything. The model then also gets a copy with the marks on it.
+  async function edit(from, image, words, ink) {
+    const request = { count: 1, shape: from.shape, size: from.size, parent: image.id, note: words || 'Your drawing' };
+    if (!ink) return make({ ...request, references: [asInput(from, image)], prompt: `Edit the attached image: ${words}\n\nKeep everything else in the image the same.` });
+    try {
+      return await make({
+        ...request, references: [asInput(from, image), await markImage(image.url, ink)],
+        prompt: `Edit the first image: ${words || 'make the change that the marks show'}\n\nThe second image is the same picture with bright pink marks drawn on it. They show where to make the change, and roughly its shape. Leave the marks themselves out of the result, and keep everything else in the first image the same.`,
+      });
+    } catch (err) {
+      return err.message;
+    }
+  }
 
   const made = runs.length > 0;
   const last = useRef(null); // the panel opened most recently
@@ -180,7 +201,10 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab })
   };
   const panels = {
     made, open, last: last.current,
-    toggle: (panel) => show(panel, togglePanel(open, panel, last.current)),
+    toggle: (panel) => {
+      if (panel === 'search') setShelf(false);
+      show(panel, togglePanel(open, panel, last.current));
+    },
     fill: (panel) => show(panel, fillPanel(open, panel)),
   };
   const resize = (shares) => {
@@ -192,8 +216,18 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab })
   // The Add strip's Search goes to the one search box.
   const box = useRef(null);
   const findMore = () => {
+    setShelf(false);
     if (!open.search) panels.toggle('search');
     setTimeout(() => box.current?.select(), 120);
+  };
+
+  const openLibrary = () => {
+    if (!open.search) panels.toggle('search');
+    setShelf(!shelf || !open.search);
+  };
+  const place = (kept) => {
+    change((p) => placeBox(p, kept));
+    if (!open.canvas) panels.toggle('canvas');
   };
 
   const shown = preview?.images[preview.index];
@@ -204,6 +238,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab })
     >
       <SearchPanel
         project={project} left={left} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
+        shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={() => setShelf(false)} />}
         change={change} update={update} onRun={run} onUndo={undo}
         onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
         locked={lockedSources(models, search.like)} onConnect={onConnect}
@@ -211,7 +246,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab })
       />
       {open.canvas ? (
         <Canvas
-          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} onFindMore={findMore}
+          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} onLibrary={openLibrary}
           onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         >
           <GenerateBar

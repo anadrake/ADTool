@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { SaveButton } from './Library.jsx';
 import { PanelButton } from './Panels.jsx';
+import { Ink, lessInk, MARK } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
 
 /**
@@ -59,8 +61,11 @@ function Small({ run, image, chosen, onClick }) {
 function Large({ run, image, project, runs, busy, onEdit }) {
   const [change, setChange] = useState('');
   const [problem, setProblem] = useState('');
+  const [ink, setInk] = useState('');
+  const [drawing, setDrawing] = useState(false);
+  const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
-  const stuck = busy || !change.trim() || image.status !== 'done';
+  const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
   const type = image.url?.split('.').pop();
   const name = `${project.name} ${version > 1 ? `v${version} ` : ''}${image.id.slice(0, 4)}.${type}`.replaceAll('/', '-');
 
@@ -68,17 +73,23 @@ function Large({ run, image, project, runs, busy, onEdit }) {
   const drag = (e) => carry(e, asInput(run, image));
   const submit = async (e) => {
     e.preventDefault();
-    setProblem((await onEdit(run, image, change.trim())) ?? '');
+    setProblem((await onEdit(run, image, change.trim(), ink)) ?? '');
   };
   return (
     <div className="large">
       <figure className={image.status}>
-        {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable onDragStart={drag} />}
+        {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
+        {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={setInk} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">Making your image…</p></div>}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}
         {image.status === 'done' && (
           <>
             {version > 1 && <b>Version {version}</b>}
+            <div className="draw">
+              <button type="button" className="round" aria-label="Draw on the image" title="Draw where it should change" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}><Icon name="pencil" size={17} /></button>
+              {ink && <button type="button" className="round" aria-label="Take back the last line" title="Undo the last line" onClick={() => setInk(lessInk(ink))}><Icon name="undo" size={16} /></button>}
+            </div>
+            <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />
             <a className="round" href={image.url} download={name} aria-label="Download"><Icon name="download" size={17} /></a>
           </>
         )}
@@ -87,12 +98,36 @@ function Large({ run, image, project, runs, busy, onEdit }) {
       {problem && <small className="problem" role="alert">{problem}</small>}
       <form onSubmit={submit}>
         <textarea
-          aria-label="What should change" placeholder="Say what should change" title="Command + Return makes the image" value={change} disabled={image.status !== 'done'}
+          aria-label="What should change" placeholder={ink ? 'Say what should change there' : 'Say what should change'} title="Command + Return makes the image" value={change} disabled={image.status !== 'done'}
           onChange={(e) => setChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !stuck && e.currentTarget.form.requestSubmit()}
         />
         <button className="accent" disabled={stuck}>Generate</button>
       </form>
     </div>
+  );
+}
+
+/** Lines drawn over the image. They lie exactly on it, however it is fitted into the panel. */
+function Marks({ ink, height, on, onInk }) {
+  const [stroke, setStroke] = useState('');
+  const at = (e) => {
+    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+    return `${Math.round(x)} ${Math.round(y)}`;
+  };
+  const start = (e) => {
+    if (e.button) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setStroke(`M${at(e)}L${at(e)}`);
+  };
+  const end = () => {
+    if (stroke) onInk(ink + stroke);
+    setStroke('');
+  };
+  return (
+    <Ink
+      className={on ? 'marks on' : 'marks'} aria-label="Your marks on the image" ink={ink + stroke} viewBox={`0 0 1000 ${height}`} preserveAspectRatio="xMidYMin meet" stroke={MARK} strokeWidth="9"
+      onPointerDown={start} onPointerMove={(e) => { const to = at(e); setStroke((s) => (s ? `${s}L${to}` : s)); }} onPointerUp={end} onPointerCancel={end}
+    />
   );
 }
 

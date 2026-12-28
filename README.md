@@ -30,6 +30,8 @@ Projects save themselves to `data/`, which git ignores along with `.env`.
 
 Start screen, searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds others in the same style: Google writes search words for the image, Serper runs them (10 credits a click), and this computer sorts the results by look. Museums fill in after. The first use downloads about 120 MB into `data/models`.
 
+**Library** keeps groups of images, prompts, sketches and results you saved with the bookmark, so you can drag them into any project. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.
+
 Images cost money on your own key. The Generate bar shows this month's spending, and the app stops at the monthly limit in Settings ($20 to start). Results are kept in `data/` even if you close the page.
 
 Museums are free to search. Pinterest, Google Images, Instagram and Behance each use one search from the SerpApi quota every time. Repeats in the same session are free. The page shows how many are left.
@@ -46,6 +48,7 @@ Museums are free to search. Pinterest, Google Images, Instagram and Behance each
 - `src/search/`: search services.
 - `src/runs.js`: makes images, keeps their recipes and enforces the monthly limit.
 - `src/models/`: image models.
+- `src/library.js`: what you saved for other projects, in `data/library.json`.
 
 ## Search by image
 

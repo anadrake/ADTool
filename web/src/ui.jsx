@@ -20,6 +20,9 @@ const PATHS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  bookmark: 'M6 4h12v16l-6-4.5L6 20z',
+  folder: 'M3 6h6l2 2.5h10V19H3z',
+  pencil: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5',
   blank: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z',
   lens: 'M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h6M3 15l4.5-4.5 4 4M20 15.5a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0M19.2 18.2L22 21',
   swap: 'M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4',
@@ -60,6 +63,14 @@ export const carried = (e) => {
   const text = e.dataTransfer.getData(CARRIED);
   return text ? JSON.parse(text) : null;
 };
+const CARRIED_BOX = `${CARRIED}-box`;
+/** Starts dragging something from the Library that is more than one image. */
+export function carryBox(e, box) {
+  e.dataTransfer.setData(CARRIED_BOX, JSON.stringify(box));
+  e.dataTransfer.effectAllowed = 'copyMove';
+}
+export const carriesBox = (e) => e.dataTransfer.types.includes(CARRIED_BOX);
+export const carriedBox = (e) => (carriesBox(e) ? JSON.parse(e.dataTransfer.getData(CARRIED_BOX)) : null);
 export const cameFrom = (e, box) => e.dataTransfer.types.includes(`${CARRIED}-${box}`);
 
 /** Closes a pop-up on Escape or a press outside it. */
@@ -102,6 +113,13 @@ export function useFirst(id) {
     shown.add(id);
   }, [id]);
   return first;
+}
+
+export function when(time) {
+  const day = (t) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((day(Date.now()) - day(time)) / 86_400_000);
+  if (days < 2) return days ? 'Yesterday' : 'Today';
+  return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 /** Makes a layout change and lets the browser slide from the old layout to the new one. */

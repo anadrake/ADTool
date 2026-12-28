@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { saveKey } from './keys.js';
 import * as google from './models/google.js';
 import * as openai from './models/openai.js';
+import { openLibrary } from './library.js';
 import { openStore } from './projects.js';
 import { openRuns } from './runs.js';
 import { getSearchesLeft, listProviders, searchByImage, searchImages, SearchError } from './search/index.js';
@@ -20,6 +21,7 @@ const SEARCH_TEST = new URL('../public/index.html', import.meta.url);
 const ENV_FILE = fileURLToPath(new URL('../.env', import.meta.url));
 const DATA = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url));
 const store = openStore(DATA);
+const library = openLibrary(DATA);
 const models = new Map([google, openai].map((m) => [m.id, m]));
 const connectable = new Map([...models.values(), ...services].map((s) => [s.id, s]));
 const runs = openRuns(DATA, store, models);
@@ -108,6 +110,10 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'PUT') return json(200, await store.load(id));
       await store.save(id, await readJson(req));
       return json(200, {});
+    }
+    if (url.pathname === '/api/library') return json(200, req.method === 'POST' ? await library.add(await readJson(req)) : await library.list());
+    if (area === 'api' && name === 'library' && req.method === 'DELETE') {
+      return json(200, await library.remove(url.pathname.slice('/api/library/'.length)) ?? {});
     }
     if (area === 'api' && name === 'runs') {
       const id = url.pathname.slice('/api/runs/'.length);

@@ -95,6 +95,7 @@ export const nameOf = (s) => (s.like && (s.ran || s.likeOf) ? `more ${s.ran || s
 export const visible = (s) => s.results.filter((i) => !s.gone.includes(i.id));
 
 export const isGroup = (box) => box.images?.length > 1;
+export const isSketch = (box) => box.ink !== undefined;
 const boxWith = (p, imageId) => p.boxes.find((b) => b.images?.some((i) => i.id === imageId));
 export const isAdded = (p, imageId) => Boolean(boxWith(p, imageId));
 
@@ -158,6 +159,24 @@ export const addPrompt = (p, text = '', at) => addBox(p, { name: 'Prompt', text 
 export function addOwnImages(p, images, { to, at } = {}) {
   return images.reduce((next, image, i) => putImage(next, image, { to, at: at && { x: at.x + i * 24, y: at.y + i * 24 } }), p);
 }
+export const addSketch = (p, at) => addBox(p, { name: 'Sketch', ink: '', follow: 'loosely' }, at);
+
+/** Puts something saved in the Library on the canvas. Images that are already there move into it. */
+export function placeBox(p, box, at) {
+  if (box.images?.length === 1) return putImage(p, box.images[0], { at });
+  const rest = (box.images ?? []).reduce((next, { id }) => {
+    const from = boxWith(next, id);
+    return from ? removeImage(next, from.id, id) : next;
+  }, p);
+  return addBox(rest, box.images ? { ...box, name: freeName(rest, box.name) } : box, at);
+}
+
+/** Where a box goes in the Library. */
+export const kindOf = (box) => (isSketch(box) ? 'sketches' : !box.images ? 'prompts' : isGroup(box) ? 'searches' : 'images');
+/** The same for two boxes that hold the same things. */
+export const keyOf = (box) => `${kindOf(box)} ${isSketch(box) ? `${box.ink} ${box.picture?.id ?? ''}` : box.images ? styleKey(box) : box.text.trim()}`;
+export const nameOfBox = (box) => (box.images && !isGroup(box) ? box.images[0].title || 'Added Image' : !box.images && !isSketch(box) ? box.text : box.name);
+
 export const editBox = (p, id, change) => ({ ...p, boxes: p.boxes.map((b) => (b.id === id ? { ...b, ...(typeof change === 'function' ? change(b) : change) } : b)) });
 export const removeBox = (p, id) => ({ ...p, boxes: p.boxes.filter((b) => b.id !== id) });
 
@@ -167,7 +186,7 @@ function addBox(p, box, at) {
 
 /** Roughly how large a box is drawn, for finding room beside it. */
 export const widthOf = (box) => (box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
-export const heightOf = (box) => (!box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 218);
+export const heightOf = (box) => (isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 218);
 
 const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
 
@@ -188,7 +207,7 @@ export function restore(now, before) {
 }
 
 /** The boxes that would be used: all with something in them. */
-export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : b.text.trim()));
+export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
 
 /** Changes when the images in a group do, so an old summary is never used for new images. */
 export const styleKey = (box) => box.images.map((i) => i.id).sort().join(' ');
@@ -202,14 +221,16 @@ export const styleOf = (box) => (isGroup(box) && box.style?.of === styleKey(box)
 export function recipeOf(p, most) {
   const boxes = inUse(p);
   if (!boxes.length) return null;
-  const note = boxes.filter((b) => !b.images).map((b) => b.text.trim()).join('\n\n');
+  const note = boxes.filter((b) => !b.images && !isSketch(b)).map((b) => b.text.trim()).join('\n\n');
   // Groups come first, so that single images are never the ones that push a style out.
   const pictures = boxes.filter((b) => b.images);
   const picked = [...pictures.filter(isGroup), ...pictures.filter((b) => !isGroup(b))].map((box) => ({ box, images: [] }));
+  const sketches = boxes.filter(isSketch).slice(0, most);
+  const room = most - sketches.length;
   const total = picked.reduce((n, { box }) => n + box.images.length, 0);
-  for (let i = 0, used = 0; used < Math.min(most, total); i++) {
+  for (let i = 0, used = 0; used < Math.min(room, total); i++) {
     for (const { box, images } of picked) {
-      if (!box.images[i] || used >= most) continue;
+      if (!box.images[i] || used >= room) continue;
       images.push(box.images[i]);
       used += 1;
     }
@@ -232,10 +253,14 @@ export function recipeOf(p, most) {
   if (singles.length) {
     guide.push(`${singles.map((x) => x.which).join(', ')}: ${singles.length > 1 ? 'separate references, each on its own' : 'a single reference'}. Use what ${singles.length > 1 ? 'each one shows' : 'it shows'} where it fits${styles.length ? `, but let the ${styles.length > 1 ? 'blended styles' : 'style'} set the look` : ''}.`);
   }
+  sketches.forEach((box, i) => {
+    guide.push(`Image ${first + i}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
+  });
   return {
     note,
-    prompt: [note || (styles.length ? 'Make a new image in this style.' : 'Make a new image inspired by the references.'), guide.join('\n')].filter(Boolean).join('\n\n'),
-    references: picked.flatMap(({ images }) => images),
-    left: Math.max(0, total - most),
+    prompt: [note || (styles.length ? 'Make a new image in this style.' : (singles.length ? 'Make a new image inspired by the references.' : 'Make a finished image from the sketch.')), guide.join('\n')].filter(Boolean).join('\n\n'),
+    // A sketch goes as its drawing. It becomes a picture when the images are made.
+    references: [...picked.flatMap(({ images }) => images), ...sketches.map(({ id, ink, picture }) => ({ id, ink, picture }))],
+    left: Math.max(0, total - room),
   };
 }

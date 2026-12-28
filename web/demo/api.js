@@ -103,6 +103,35 @@ export async function restoreProject(id) {
   keep();
 }
 
+/** What a visitor finds in the Library, until they save something of their own. */
+function shelf() {
+  const kept = (days, box) => ({ id: uid(), savedAt: Date.now() - days * 86_400_000, box });
+  const group = (topic, picks) => {
+    const made = { name: topics[topic].name, images: picks.map((n) => picture(topics[topic].images[n])) };
+    return { ...made, style: { of: styleKey(made), text: topics[topic].style } };
+  };
+  return [
+    kept(0, group(2, [1, 5, 6])), kept(1, { name: 'Prompt', text: 'White lily in full bloom, seen at night from slightly below' }), kept(1, group(0, [3, 0, 10])),
+    kept(2, { name: 'Sketch', follow: 'loosely', ink: 'M40 280L150 276L260 282L440 278M170 276L172 190L168 120M170 200L130 170L112 178L136 206L170 212M170 160L210 128L230 136L208 164L170 176M168 120L140 84L150 60L170 78L190 58L200 84L168 120M340 110L352 86L378 80L400 96L402 124L382 144L356 140L340 110' }),
+    kept(3, { name: 'Prompt', text: 'A giant moth crossing the full moon' }), kept(4, group(4, [0, 3, 5])), kept(5, { name: 'Added Image', images: [picture(topics[5].images[2])] }),
+  ];
+}
+export async function listLibrary() {
+  data.library ??= shelf();
+  keep();
+  return structuredClone(data.library);
+}
+export async function saveToLibrary({ box, id = uid(), savedAt = Date.now() }) {
+  const item = { id, savedAt, box: structuredClone(box) };
+  data.library = [item, ...data.library.filter((i) => i.id !== id)].sort((a, b) => b.savedAt - a.savedAt);
+  keep();
+  return item;
+}
+export async function removeFromLibrary(id) {
+  data.library = data.library.filter((i) => i.id !== id);
+  keep();
+}
+
 export const searchesLeft = async () => ({ left: data.left });
 export const getUsage = async () => ({ ...data.usage });
 export async function setLimit(limit) {
