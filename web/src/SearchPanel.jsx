@@ -2,23 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { LIKE_COST, SOURCES, SPARE_COST } from './api.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
+import { fly, Presence, useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
 import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
   const { project, panels, shelf } = props;
-  if (!panels.open.search) return <Rail search={searchOf(project)} panels={panels} />;
+  const folded = !panels.open.search;
   return (
-    <section className="searches" aria-label="Search">
-      <header>
-        <h2>Search</h2>
-        <PanelButton panel="search" panels={panels} />
-      </header>
-      <Search key={searchOf(project).id} {...props} />
-      {shelf}
-      {isAlone(panels.open, 'search') && <Summary project={project} onStart={() => panels.toggle('canvas')} />}
-    </section>
+    <div className="pane is-search">
+      <section className="searches" aria-label="Search" inert={folded}>
+        <header>
+          <h2>Search</h2>
+          <PanelButton panel="search" panels={panels} />
+        </header>
+        <Search key={searchOf(project).id} {...props} />
+        <Presence when={Boolean(shelf)}>{shelf}</Presence>
+        <Presence when={isAlone(panels.open, 'search') && inUse(project).length > 0}><Summary project={project} onStart={() => panels.toggle('canvas')} /></Presence>
+      </section>
+      <Rail search={searchOf(project)} panels={panels} inert={!folded} />
+    </div>
   );
 }
 
@@ -34,6 +38,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
   const [byImage, setByImage] = useState(false);
   const feed = useRef(null);
   const columns = useColumns(feed, scale);
+  const tiles = useGlide();
 
   // New words take the place of the last search. Its groups stay on the canvas, and Undo brings it back.
   const go = () => {
@@ -56,12 +61,12 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
         </form>
         <button type="button" className="round" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={onUndo}><Icon name="undo" /></button>
       </div>
-      {byImage && (
+      <Presence when={byImage}>
         <ImageSearch
           ready={project.boxes.flatMap((b) => b.images ?? [])} readyLabel="Or use one from your canvas"
           onSearch={(image, match) => change((p) => searchByImage(p, image, match))} onClose={() => setByImage(false)}
         />
-      )}
+      </Presence>
       <div className="tools">
         <Sources like={Boolean(search.like)} spare={spare} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
         {status.museums && <small role="status">Museums coming…</small>}
@@ -78,13 +83,16 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
         </p>
       )}
       <div className="feed" ref={feed}>
-        <div className="masonry">
+        <div className="masonry" ref={tiles}>
           {intoColumns(images, columns).map((column, i) => (
             <div key={i}>
               {column.map((image, row) => (
                 <Tile
                   key={image.id} image={image} order={row * columns + i} searchId={id} added={isAdded(project, image.id)}
-                  onAdd={() => change((p) => toggleImage(p, image))}
+                  onAdd={(e) => {
+                    if (!isAdded(project, image.id)) fly(e.currentTarget.parentElement.querySelector('img'), () => document.querySelector(`.box [data-key="${CSS.escape(image.id)}"] img`));
+                    change((p) => toggleImage(p, image));
+                  }}
                   onDrop={() => change((p) => dropImage(p, image))}
                   onLike={() => change((p) => searchLike(p, image))}
                   onOpen={(e) => onPreview(images, images.indexOf(image), e)}
@@ -112,7 +120,7 @@ function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) 
   const first = useFirst(`${searchId} ${image.id}`);
   return (
     <div
-      className={`tile ${added ? 'added' : ''} ${first ? 'new' : ''}`} style={{ animationDelay: `${Math.min(order, 16) * 25}ms` }}
+      className={`tile ${added ? 'added' : ''} ${first ? 'new' : ''}`} data-key={image.id} style={{ animationDelay: `${Math.min(order, 14) * 28}ms` }}
       draggable onDragStart={(e) => carry(e, image)}
     >
       <button type="button" className="open" aria-label={`Open ${image.title}`} onClick={onOpen}>
@@ -138,7 +146,7 @@ function Sources({ like, spare, credits, chosen, onChange }) {
   return (
     <div className="sources" ref={box}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label}<Icon name="down" size={14} weight={2.2} /></button>
-      {open && (
+      <Presence when={open}>
         <div className="menu" role="group" aria-label="Where to search">
           {SOURCES.map((s) => (
             <button key={s.id} type="button" aria-pressed={chosen.includes(s.id)} onClick={() => flip(s.id)}>
@@ -150,7 +158,7 @@ function Sources({ like, spare, credits, chosen, onChange }) {
             {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : spare ? `Uses ${cost * SPARE_COST} Serper credits each time` : `Uses ${cost} of your searches each time`)}
           </small>
         </div>
-      )}
+      </Presence>
     </div>
   );
 }
@@ -160,10 +168,10 @@ const names = (sources) => new Intl.ListFormat('en').format(sources.map((s) => s
 const capital = (s) => s && s[0].toUpperCase() + s.slice(1);
 
 /** The search, folded beside a full width canvas. */
-function Rail({ search, panels }) {
+function Rail({ search, panels, inert }) {
   const pictures = visible(search).slice(0, 4);
   return (
-    <nav className="rail" aria-label="Search, folded">
+    <nav className="strip-pane rail" aria-label="Search, folded" inert={inert}>
       <PanelButton panel="search" open={false} panels={panels} />
       <b>Search</b>
       {(pictures.length > 0 || nameOf(search)) && (
@@ -177,11 +185,10 @@ function Rail({ search, panels }) {
 }
 
 /** What is on the canvas so far, shown while the search fills the screen. */
-function Summary({ project, onStart }) {
+function Summary({ project, onStart, ...rest }) {
   const boxes = inUse(project);
-  if (!boxes.length) return null;
   return (
-    <aside className="summary" aria-label="On the canvas">
+    <aside {...rest} className="summary" aria-label="On the canvas">
       {boxes.slice(0, 4).map((b) => (
         <div key={b.id}>
           <h3>{b.images && !isGroup(b) ? 'Image' : b.name}</h3>
@@ -204,13 +211,13 @@ export function intoColumns(images, count) {
   return columns.map((c) => c.images);
 }
 
+/** Wide searches start with larger images, as in the design. */
 function useColumns(ref, scale) {
-  const [width, setWidth] = useState(300);
+  const [count, setCount] = useState(2);
   useEffect(() => {
-    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const watch = new ResizeObserver(([{ contentRect: { width } }]) => setCount(Math.max(1, Math.round(width / ((width > 500 ? 230 : 154) * scale)))));
     watch.observe(ref.current);
     return () => watch.disconnect();
-  }, [ref]);
-  // Wide searches start with larger images, as in the design.
-  return Math.max(1, Math.round(width / ((width > 500 ? 230 : 154) * scale)));
+  }, [ref, scale]);
+  return count;
 }

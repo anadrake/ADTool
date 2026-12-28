@@ -5,13 +5,13 @@ import { Canvas } from './Canvas.jsx';
 import { DEFAULT_SETTINGS, GenerateBar } from './Generate.jsx';
 import { Library } from './Library.jsx';
 import { asInput, Output } from './Output.jsx';
+import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
 import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
-import { glide } from './ui.jsx';
 
 const SCALE = 'adtool-image-size';
 const WIDTHS = 'adtool-panel-widths';
@@ -179,7 +179,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     }
     setProblem(trouble ?? '');
     if (trouble) return;
-    glide(() => setOpen(MAKING));
+    setOpen(MAKING);
   }
   // The same request again, however the canvas has changed since.
   const again = ({ model: maker, prompt, note, shape, size, references, parent, boxes }, count) => make({ model: maker, prompt, note, shape, size, references, parent, boxes, count });
@@ -205,7 +205,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   const last = useRef(null); // the panel opened most recently
   const show = (panel, next) => {
     if (next[panel]) last.current = panel;
-    glide(() => setOpen(next));
+    setOpen(next);
   };
   const panels = {
     made, open, last: last.current,
@@ -244,10 +244,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   };
 
   const shown = preview?.images[preview.index];
+  const moving = useMoving(`${made} ${Object.values(open)}`);
   return (
     <div
       className={`workspace ${made ? 'made' : ''} ${Object.keys(open).filter((panel) => open[panel]).map((panel) => `with-${panel}`).join(' ')}`}
-      style={{ '--search': widths.search && `${widths.search}%`, '--output': widths.output && `${widths.output}%` }}
+      data-moving={moving ? '' : undefined} style={{ '--search': widths.search && `${widths.search}vw`, '--output': widths.output && `${widths.output}vw` }}
     >
       <SearchPanel
         project={project} left={left} spare={!(left > 0) && models.some((m) => m.id === 'serper' && m.connected)} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
@@ -257,9 +258,9 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
         locked={lockedSources(models, search.like)} onConnect={onConnect}
         onPreview={(images, index, e) => setPreview({ found: true, images, index, byMouse: e.detail > 0 })}
       />
-      {open.canvas ? (
+      <div className="pane is-canvas">
         <Canvas
-          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} onMoreLike={findLikeGroup} onLibrary={openLibrary}
+          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} folded={!open.canvas} onMoreLike={findLikeGroup} onLibrary={openLibrary}
           onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         >
           <GenerateBar
@@ -267,7 +268,8 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
             onChange={(change) => update((p) => ({ ...p, settings: { ...settings, ...change } }))} onConnect={onConnect} onGenerate={generate}
           />
         </Canvas>
-      ) : <aside className="folded-canvas" aria-label="Canvas, folded"><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>}
+        <aside className="strip-pane" aria-label="Canvas, folded" inert={open.canvas}><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>
+      </div>
       {made && (
         <Output
           project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit} onAgain={again} onBack={goBack}

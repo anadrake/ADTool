@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 
 const PATHS = {
   x: 'M5 5l14 14M19 5L5 19',
@@ -121,13 +120,4 @@ export function when(time) {
   const days = Math.round((day(Date.now()) - day(time)) / 86_400_000);
   if (days < 2) return days ? 'Yesterday' : 'Today';
   return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-/** Makes a layout change and lets the browser slide from the old layout to the new one. */
-export function glide(change) {
-  if (!document.startViewTransition) return change();
-  const moving = document.startViewTransition(() => flushSync(change));
-  // Rejects when the browser skips the motion, such as in a hidden tab. The change itself still happens.
-  moving.ready.catch(() => {});
-  return undefined;
 }

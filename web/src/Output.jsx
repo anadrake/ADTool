@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SaveButton } from './Library.jsx';
+import { useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
@@ -14,38 +15,39 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
   const current = all.find((x) => x.image.id === chosen) ?? all[0];
   const thumb = ({ run, image }) => <Small key={image.id} run={run} image={image} chosen={image === current?.image} onClick={() => onChoose(image.id)} />;
 
-  if (mode === 'shut') {
-    return (
-      <aside className="output shut" aria-label="Output">
+  const shut = mode === 'shut';
+  const runsHolder = useGlide();
+  const large = useGlide('.large', false);
+  const full = mode === 'full';
+  return (
+    <div className="pane is-output">
+      <aside className={`output ${mode}`} aria-label="Output" inert={shut}>
+        <header>
+          <h2>Output</h2>
+          <ExportAll project={project} runs={runs} />
+          <PanelButton panel="output" panels={panels} />
+        </header>
+        <div className="runs"><div ref={runsHolder}>
+          {runs.map((run) => (
+            <section key={run.id}>
+              {full && (
+                <p>
+                  {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
+                  <span title={run.note}>{run.note || 'References only'}</span>
+                </p>
+              )}
+              <div>{run.images.map((image) => thumb({ run, image }))}</div>
+            </section>
+          ))}
+        </div></div>
+        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} />}</div>
+      </aside>
+      <aside className="strip-pane" aria-label="Output, folded" inert={!shut}>
         <PanelButton panel="output" open={false} panels={panels} />
         <b>Output</b>
         {all.map(({ run, image }) => <Small key={image.id} run={run} image={image} onClick={() => { onChoose(image.id); onOpen(); }} />)}
       </aside>
-    );
-  }
-  const full = mode === 'full';
-  return (
-    <aside className={`output ${mode}`} aria-label="Output">
-      <header>
-        <h2>Output</h2>
-        <ExportAll project={project} runs={runs} />
-        <PanelButton panel="output" panels={panels} />
-      </header>
-      <div className="runs">
-        {runs.map((run) => (
-          <section key={run.id}>
-            {full && (
-              <p>
-                {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
-                <span title={run.note}>{run.note || 'References only'}</span>
-              </p>
-            )}
-            <div>{run.images.map((image) => thumb({ run, image }))}</div>
-          </section>
-        ))}
-      </div>
-      {current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} />}
-    </aside>
+    </div>
   );
 }
 
@@ -89,7 +91,7 @@ const ratio = (run) => run.shape.replace(':', ' / ');
 function Small({ run, image, chosen, onClick }) {
   const label = image.status === 'working' ? 'Being made' : image.status === 'failed' ? `Failed: ${image.error}` : run.note || 'Generated image';
   return (
-    <button type="button" className={`small ${image.status}`} aria-label={label} aria-pressed={chosen} title={image.error} onClick={onClick}>
+    <button type="button" data-key={image.id} className={`small ${image.status}`} aria-label={label} aria-pressed={chosen} title={image.error} onClick={onClick}>
       {image.url ? <img src={image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
     </button>
   );
@@ -100,6 +102,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
   const [problem, setProblem] = useState('');
   const [ink, setInk] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const wasWorking = useRef(image.status === 'working'); // then it comes into focus when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
@@ -112,8 +115,8 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
     setProblem((await onEdit(run, image, change.trim(), ink)) ?? '');
   };
   return (
-    <div className="large">
-      <figure ref={marks.area} className={image.status}>
+    <div className="large" data-key={image.id}>
+      <figure ref={marks.area} className={`${image.status} ${wasWorking.current ? 'fresh' : ''}`}>
         {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">Making your image…</p></div>}

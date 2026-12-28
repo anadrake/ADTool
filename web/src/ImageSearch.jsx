@@ -10,7 +10,7 @@ export function ImageSearchButton({ onClick }) {
 }
 
 /** Two steps: choose an image, then what the results should share with it. `ready` are images already in the app. */
-export function ImageSearch({ ready, readyLabel, onSearch, onClose }) {
+export function ImageSearch({ ready, readyLabel, onSearch, onClose, ...rest }) {
   const dialog = useRef(null);
   const [image, setImage] = useState(null);
   const [match, setMatch] = useState(['style', 'colors']);
@@ -36,12 +36,12 @@ export function ImageSearch({ ready, readyLabel, onSearch, onClose }) {
 
   return (
     <dialog
-      ref={dialog} className="image-search" aria-label="Search by image" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()}
+      {...rest} ref={dialog} className="image-search" aria-label="Search by image" onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files); }}
     >
       <header>
         <h2>Search by image</h2>
-        <button type="button" className="round" aria-label="Close" onClick={() => dialog.current.close()}><Icon name="x" size={14} weight={2.2} /></button>
+        <button type="button" className="round" aria-label="Close" onClick={onClose}><Icon name="x" size={14} weight={2.2} /></button>
       </header>
       {image ? (
         <>
@@ -55,7 +55,7 @@ export function ImageSearch({ ready, readyLabel, onSearch, onClose }) {
             </div>
           </div>
           <button type="button" className="other" onClick={() => setImage(null)}><Icon name="swap" size={15} weight={2.2} />Change Image</button>
-          <button type="button" className="accent" title={`Uses ${LIKE_COST} Serper credits`} onClick={() => { dialog.current.close(); onSearch(image, match); }}>Search</button>
+          <button type="button" className="accent" title={`Uses ${LIKE_COST} Serper credits`} onClick={() => { onClose(); onSearch(image, match); }}>Search</button>
         </>
       ) : (
         <>

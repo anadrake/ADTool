@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Presence, useRegroup } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
 const COUNTS = [1, 2, 4, 8];
@@ -20,7 +21,7 @@ export function GenerateBar({ settings, models, usage, recipe, boxes, busy, prob
           {problem || `${model?.label} takes ${model?.maxReferences} images, so ${recipe.left} ${recipe.left === 1 ? 'image is' : 'images are'} left out.`}
         </p>
       )}
-      <div className="controls" role="group" aria-label="Generate">
+      <div className="controls" role="group" aria-label="Generate" ref={useRegroup()}>
         <Pick
           label="Model" wide
           shown={<span><b>{model?.label ?? 'Model'}</b><small className={close ? 'close' : ''}>{usage ? `${dollars(usage.spent)} of $${usage.limit}` : ' '}</small></span>}
@@ -56,7 +57,7 @@ function Pick({ label, shown, wide, options, name = String, value, onPick, child
       <button type="button" aria-label={typeof shown === 'string' ? `${label}: ${shown}` : label} aria-expanded={open} onClick={() => setOpen(!open)}>
         {shown}<Icon name="down" size={14} weight={2.2} />
       </button>
-      {open && (
+      <Presence when={open}>
         <div className={`menu ${wide ? 'wide' : ''}`} role="group" aria-label={label}>
           {children ? children(done) : options.map((o) => (
             <button key={o} type="button" aria-pressed={o === value} onClick={() => { onPick(o); done(); }}>
@@ -64,7 +65,7 @@ function Pick({ label, shown, wide, options, name = String, value, onPick, child
             </button>
           ))}
         </div>
-      )}
+      </Presence>
     </div>
   );
 }

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react';
 import { addFiles, LIKE_COST } from './api.js';
 import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
+import { fly, isCalm, leave, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
@@ -14,7 +15,7 @@ export function Canvas(props) {
   return <ReactFlowProvider><Board {...props} /></ReactFlowProvider>;
 }
 
-function Board({ project, layout, viewport, panels, change, update, shelf, onFindMore, onMoreLike, onLibrary, onUndo, onPreview, children }) {
+function Board({ project, layout, folded, viewport, panels, change, update, shelf, onFindMore, onMoreLike, onLibrary, onUndo, onPreview, children }) {
   const flow = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [problem, setProblem] = useState('');
@@ -25,18 +26,36 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
   const actions = useMemo(() => ({ change, update, onPreview: (...args) => open.current(...args), onMoreLike: (box) => more.current(box) }), [change, update]);
 
   // The project holds the boxes. React Flow keeps its own copy, so dragging stays smooth.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const here = new Map([...stage.current.querySelectorAll('.box[data-id]')].map((el) => [el.dataset.id, el]));
+    for (const [id, el] of here) if (!project.boxes.some((b) => b.id === id)) leave(el.closest('.react-flow__node'), el.closest('.react-flow__nodes'));
+    // One that was moved by something other than the mouse, such as Undo, glides there.
+    for (const { id, data: { box: was }, position } of nodes) {
+      const box = project.boxes.find((b) => b.id === id);
+      if (box && here.has(id) && (box.x !== was.x || box.y !== was.y) && (box.x !== position.x || box.y !== position.y) && !isCalm()) {
+        here.get(id).animate([{ transform: `translate(${position.x - box.x}px, ${position.y - box.y}px)` }, { transform: 'none' }], spring('smooth'));
+      }
+    }
     setNodes((old) => project.boxes.map((box) => ({
       ...old.find((n) => n.id === box.id), id: box.id, type: 'box', dragHandle: '.box', position: { x: box.x, y: box.y }, data: { box, ...actions },
     })));
+    // Only when the boxes change, not each time one is dragged a little.
   }, [project.boxes, actions, setNodes]);
+
+  /** The size of the canvas, or the one it is about to have while the panels are still moving. */
+  const room = () => {
+    const panes = stage.current.closest('.workspace');
+    const side = (open, inside, strip) => panes.querySelector(open ? inside : strip)?.offsetWidth ?? 0;
+    const width = panes.offsetWidth - side(panels.open.search, '.searches', '.is-search > .strip-pane') - side(panels.open.output, '.output', '.is-output > .strip-pane');
+    return { width, height: stage.current.offsetHeight };
+  };
 
   // The Generate bar wraps in a narrow canvas, so its height varies.
   const barRoom = () => stage.current.querySelector('.generate').offsetHeight + 36;
 
   /** The view that shows every box, clear of the Add strip and the Generate bar, and never enlarged. */
   function framing(boxes) {
-    const { width, height } = stage.current.getBoundingClientRect();
+    const { width, height } = room();
     const left = Math.min(...boxes.map((b) => b.x));
     const top = Math.min(...boxes.map((b) => b.y));
     const right = Math.max(...boxes.map((b) => b.x + widthOf(b)));
@@ -51,15 +70,15 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
   useEffect(() => {
     const added = project.boxes.find((b) => !known.current.has(b.id));
     known.current = new Set(project.boxes.map((b) => b.id));
-    if (!added) return;
-    const { width, height } = stage.current.getBoundingClientRect();
+    if (!added || folded) return;
+    const { width, height } = room();
     const { x, y, zoom } = flow.getViewport();
     const left = added.x * zoom + x;
     const top = added.y * zoom + y;
     if (left >= HOME.x - 10 && top >= HOME.y - 14 && left + widthOf(added) * zoom <= width && top + heightOf(added) * zoom <= height - barRoom()) return;
     const all = framing(project.boxes);
-    if (all.zoom >= 0.5) flow.setViewport(all, { duration: 300 });
-    else flow.setCenter(added.x + widthOf(added) / 2, added.y + heightOf(added) / 2, { zoom, duration: 300 });
+    if (all.zoom >= 0.5) flow.setViewport(all, smooth);
+    else flow.setCenter(added.x + widthOf(added) / 2, added.y + heightOf(added) / 2, { zoom, ...smooth });
   }, [project.boxes, flow]);
 
   async function addPictures(files, place) {
@@ -109,31 +128,41 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
   const dragBox = (e, node) => single(node) && aim(e.clientX, e.clientY, (id) => id === node.id);
   const dropBox = (e, node) => {
     const to = land();
-    if (to) change((p) => putImage(p, node.data.box.images[0], { to }));
+    if (to) {
+      const image = node.data.box.images[0];
+      const old = stage.current.querySelector(`[data-id="${node.id}"] img`);
+      fly(old, () => stage.current.querySelector(`[data-id="${to}"] [data-key="${CSS.escape(image.id)}"] img`));
+      change((p) => putImage(p, image, { to }));
+    }
     else if (node.position.x !== node.data.box.x || node.position.y !== node.data.box.y) change((p) => editBox(p, node.id, node.position));
   };
 
   // The output side takes part of the canvas. Zoom out if that would hide a box.
   // Once there is room again, the boxes go back to how they were, unless the view was moved since.
   const shrunk = useRef(null);
+  const settled = useRef(false);
   useEffect(() => {
-    if (!layout || !project.boxes.length) return;
-    const { width } = stage.current.getBoundingClientRect();
-    if (shrunk.current?.zoom === flow.getZoom()) flow.setViewport(shrunk.current.before);
+    if (!layout || folded || !project.boxes.length) return;
+    const { width } = room();
+    // The first look is there at once. After that the boxes move together with the panels.
+    const move = settled.current ? smooth : undefined;
+    settled.current = true;
+    const was = shrunk.current;
+    const same = was && (was.zoom === flow.getZoom() || was.until > Date.now());
+    const before = same ? was.before : flow.getViewport();
     shrunk.current = null;
-    const before = flow.getViewport();
     const { x, zoom } = before;
     const right = Math.max(...project.boxes.map((b) => b.x + widthOf(b)));
-    if (right * zoom + x <= width) return;
+    if (right * zoom + x <= width) return void (same && flow.setViewport(before, move));
     const next = framing(project.boxes);
-    shrunk.current = { zoom: next.zoom, before };
-    flow.setViewport(next);
+    shrunk.current = { zoom: next.zoom, before, until: Date.now() + smooth.duration };
+    flow.setViewport(next, move);
     // Only when the layout changes, never while boxes are being moved.
   }, [layout]);
 
   return (
     <section
-      className="canvas" aria-label="Canvas" ref={stage}
+      className="canvas" aria-label="Canvas" ref={stage} inert={folded}
       onDragOver={(e) => { e.preventDefault(); aim(e.clientX, e.clientY, (id) => carriesBox(e) || cameFrom(e, id)); }} onDragLeave={(e) => !stage.current.contains(e.relatedTarget) && land()} onDrop={drop}
     >
       <ReactFlow
@@ -171,12 +200,14 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
 
 function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
   const first = useFirst(box.id);
+  const size = useGrow();
+  const images = useGlide();
   const group = isGroup(box);
   const style = group && styleOf(box);
   const sketch = isSketch(box);
   const kind = sketch ? 'sketch' : !box.images ? 'prompt' : group ? 'images' : 'images one';
   return (
-    <section className={`box ${kind} ${first ? 'new' : ''}`} data-id={box.id} aria-label={box.images && !group ? 'Added Image' : box.name}>
+    <section ref={size} className={`box ${kind} ${first ? 'new' : ''}`} data-id={box.id} aria-label={box.images && !group ? 'Added Image' : box.name}>
       <header>
         <RemoveButton label={group ? 'Remove this group' : 'Remove'} size={13} onClick={() => change((p) => removeBox(p, box.id))} />
         {!group ? <h2>{box.images ? 'Added Image' : box.name}</h2> : (
@@ -187,7 +218,7 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
       {group && <p title={style}>{style ? `Style: ${style}` : `${box.images.length} images, one style`}</p>}
       {box.images ? (
         <>
-          <ul>
+          <ul ref={images}>
             {box.images.map((image, i) => (
               <BoxImage key={image.id} box={box} image={image} group={group} onOpen={(e) => onPreview(box.images, i, e)} onRemove={() => change((p) => removeImage(p, box.id, image.id))} />
             ))}
@@ -222,6 +253,7 @@ function Sketch({ box, change }) {
       <SketchPad ink={box.ink} picture={box.picture} onInk={(ink) => steps.set({ ink })} />
       <div className="follow">
         <div role="group" aria-label="How closely to follow it">
+          <Thumb />
           {FOLLOW.map(([id, label, hint]) => <button key={id} type="button" className="nodrag" title={hint} aria-pressed={(box.follow ?? 'loosely') === id} onClick={() => edit({ follow: id })}>{label}</button>)}
         </div>
         {box.ink || box.picture
@@ -237,7 +269,7 @@ function Sketch({ box, change }) {
 function BoxImage({ box, image, group, onOpen, onRemove }) {
   const first = useFirst(`${box.id} ${image.id}`);
   return (
-    <li className={`${first ? 'new' : ''} ${group ? 'nodrag' : ''}`} draggable={group} onDragStart={(e) => carry(e, image, box.id)}>
+    <li data-key={image.id} className={`${first ? 'new' : ''} ${group ? 'nodrag' : ''}`} draggable={group} onDragStart={(e) => carry(e, image, box.id)}>
       <button type="button" className="open" aria-label={`Open ${image.title}`} onClick={onOpen}><Picture image={image} /></button>
       {group && <RemoveButton label="Remove" size={11} onClick={onRemove} />}
     </li>

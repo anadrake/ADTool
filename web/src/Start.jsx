@@ -4,7 +4,8 @@ import { moveBackground } from './background.js';
 import { DemoNote } from './demo.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
-import { hide, Icon, useDismiss, when } from './ui.jsx';
+import { Presence, Thumb, useGlide } from './motion.jsx';
+import { hide, Icon, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
   { id: 'prompt', label: 'Prompt', hint: 'Describe an image', icon: 'prompt' },
@@ -25,6 +26,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
   const [byImage, setByImage] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const canvas = useRef(null);
+  const first = useFirst('start'); // coming back is quicker
 
   useEffect(() => moveBackground(canvas.current, look), [look]);
   useEffect(() => {
@@ -74,7 +76,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
   }
 
   return (
-    <div className="start">
+    <div className={`start ${first ? 'first' : ''}`}>
       <canvas key={look} ref={canvas} aria-hidden="true" width="1440" height="900" />
       <main>
         <h1>I want to make <MakePicker open={choosing} onOpen={setChoosing} /></h1>
@@ -122,6 +124,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
                 <h2>Pick up where you left off</h2>
                 {saved && (
                   <div className="tabs" role="group" aria-label="Show">
+                    <Thumb />
                     <button type="button" aria-pressed={!shelf} onClick={() => setShelf('')}>Projects</button>
                     <button type="button" aria-pressed={Boolean(shelf)} onClick={() => setShelf('all')}>Library</button>
                   </div>
@@ -130,24 +133,26 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
               {shelf && saved ? (
                 <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin(name, { box })} /></div>
               ) : (
-                <ul className="projects">
+                <Cards>
                   {projects.map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
-                </ul>
+                </Cards>
               )}
             </section>
           )}
         </div>
       </main>
       {deleted && <p key={deleted.id} className="toast gone" role="status" onAnimationEnd={(e) => e.animationName === 'fade-away' && setDeleted(null)}>Deleted {deleted.name}<button type="button" onClick={bringBack}>Undo</button></p>}
-      {byImage && (
+      <Presence when={byImage}>
         <ImageSearch
           ready={projects.flatMap((p) => p.pictures.map((url) => ({ id: url, title: `an image from ${p.name}`, thumbUrl: url, imageUrl: url })))} readyLabel="Or use one from your projects"
           onSearch={(like, match) => onBegin(name, { like, match })} onClose={() => setByImage(false)}
         />
-      )}
+      </Presence>
     </div>
   );
 }
+
+const Cards = ({ children }) => <ul className="projects" ref={useGlide(':scope > [data-key]')}>{children}</ul>;
 
 /** The whole card opens the project. The rest is in its menu. */
 function Card({ project, onOpen, onCopy, onDelete }) {
@@ -158,19 +163,19 @@ function Card({ project, onOpen, onCopy, onDelete }) {
     job();
   };
   return (
-    <li>
+    <li data-key={project.id}>
       <button type="button" className="card" aria-label={`Open ${project.name}`} onClick={onOpen}>
         <span className={`cover n${project.pictures.length}`}>{project.pictures.map((src) => <img key={src} src={src} alt="" onError={hide} />)}</span>
         <span className="title"><b>{project.name}</b> {when(project.updatedAt)}</span>
       </button>
       <div className="more-menu" ref={box}>
         <button type="button" className="round" aria-label={`More for ${project.name}`} title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" weight={3.6} /></button>
-        {menu && (
+        <Presence when={menu}>
           <div className="menu">
             <button type="button" onClick={pick(onCopy)}><Icon name="copy" size={16} />Duplicate</button>
             <button type="button" onClick={pick(onDelete)}><Icon name="trash" size={16} />Delete</button>
           </div>
-        )}
+        </Presence>
       </div>
     </li>
   );

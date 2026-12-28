@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
+import { Presence, Thumb, useGlide } from './motion.jsx';
 import { isSketch, keyOf, kindOf, nameOfBox } from './project.js';
 import { Ink, SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, carryBox, hide, Icon, Picture, RemoveButton, useDismiss, when } from './ui.jsx';
@@ -55,7 +56,7 @@ export function SaveButton({ box, className = '', size = 16 }) {
 }
 
 /** The Library over the search panel. A click or a drag puts something on the canvas, and a project opens. */
-export function Library({ current, onPlace, onOpenProject, onHome, onClose }) {
+export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...rest }) {
   const library = useContext(LibraryContext);
   const [tab, setTab] = useState('all');
   const [making, setMaking] = useState('');
@@ -77,9 +78,9 @@ export function Library({ current, onPlace, onOpenProject, onHome, onClose }) {
     setMaking('');
   };
 
-  if (making) return <Make key={making} kind={making} onSave={save} onBack={() => setMaking('')} onClose={onClose} />;
+  if (making) return <Make key={making} kind={making} onSave={save} onBack={() => setMaking('')} onClose={onClose} {...rest} />;
   return (
-    <section className="library" aria-label="Library">
+    <section {...rest} className="library" aria-label="Library">
       <header>
         <h2>Library</h2>
         <small>{tab === 'projects' ? 'Pick one to open it' : 'Drag onto the canvas'}</small>
@@ -101,22 +102,22 @@ function AddButton({ tab, start }) {
   return (
     <div className="add-to" ref={box}>
       <button type="button" aria-expanded={tab === 'all' ? open : undefined} onClick={() => (tab === 'all' ? setOpen(!open) : start[tab]())}><Icon name="plus" size={14} weight={2.4} />{names[tab] ?? 'Add'}</button>
-      {open && (
+      <Presence when={open}>
         <div className="menu">
           {Object.entries(names).map(([id, name]) => <button key={id} type="button" onClick={() => { setOpen(false); start[id](); }}>{name}</button>)}
         </div>
-      )}
+      </Presence>
     </div>
   );
 }
 
-function Make({ kind, onSave, onBack, onClose }) {
+function Make({ kind, onSave, onBack, onClose, ...rest }) {
   const [text, setText] = useState('');
   const [ink, setInk] = useState('');
   const sketch = kind === 'sketches';
   const steps = useSteps({ ink }, (to) => setInk(to.ink));
   return (
-    <section ref={steps.area} className="library" aria-label="Library">
+    <section {...rest} ref={steps.area} className="library making" aria-label="Library">
       <header>
         <button type="button" className="round" aria-label="Back to the Library" title="Back" onClick={onBack}><Icon name="left" size={16} weight={2.4} /></button>
         <h2>{sketch ? 'New Sketch' : 'New Prompt'}</h2>
@@ -151,6 +152,7 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
   return (
     <>
       <div className="tabs" role="group" aria-label="Show">
+        <Thumb />
         {[{ id: 'all', label: 'All' }, ...kinds].map((k) => <button key={k.id} type="button" aria-pressed={tab === k.id} onClick={() => onTab(k.id)}>{k.label}</button>)}
       </div>
       <div className="shelves">
@@ -166,11 +168,11 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
                 </header>
               )}
               {!all.length && <p className="nothing">{kind.empty}</p>}
-              <ul className={`shelf of-${kind.id}`}>
+              <Shelf kind={kind.id}>
                 {some.map((x) => (kind.id === 'projects'
                   ? <ProjectCard key={x.id} project={x} here={x.id === current} onOpen={() => onOpenProject(x.id)} />
-                  : <Item key={x.id} box={x.box} onPick={() => onPick(x.box)} onRemove={() => remove(x)} />))}
-              </ul>
+                  : <Item key={x.id} id={x.id} box={x.box} onPick={() => onPick(x.box)} onRemove={() => remove(x)} />))}
+              </Shelf>
             </section>
           );
         })}
@@ -184,9 +186,13 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
   );
 }
 
+function Shelf({ kind, children }) {
+  return <ul className={`shelf of-${kind}`} ref={useGlide(':scope > [data-key]')}>{children}</ul>;
+}
+
 function ProjectCard({ project, here, onOpen }) {
   return (
-    <li>
+    <li data-key={project.id}>
       <button type="button" title={here ? `${project.name}, open now` : `Open ${project.name}`} onClick={onOpen}>
         <span className={`cover n${project.pictures.length}`}>{project.pictures.map((src) => <img key={src} src={src} alt="" draggable={false} onError={hide} />)}</span>
         <b>{project.name}</b>
@@ -196,12 +202,12 @@ function ProjectCard({ project, here, onOpen }) {
   );
 }
 
-function Item({ box, onPick, onRemove }) {
+function Item({ id, box, onPick, onRemove }) {
   const kind = kindOf(box);
   const name = nameOfBox(box);
   const drag = (e) => (kind === 'images' ? carry(e, box.images[0]) : carryBox(e, box));
   return (
-    <li draggable onDragStart={drag}>
+    <li data-key={id} draggable onDragStart={drag}>
       <button type="button" title={name} aria-label={`Use ${name}`} onClick={onPick}>
         {kind === 'searches' && <><span className="row">{box.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span><b>{name}</b></>}
         {kind === 'prompts' && <p>{box.text}</p>}

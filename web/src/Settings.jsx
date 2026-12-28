@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BACKUP, bringBackup, connectModel, setLimit } from './api.js';
+import { Presence, Thumb } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
 const STEP = 5;
@@ -19,11 +20,12 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
 
   return (
     <div className="settings" ref={box}>
-      {open && (
+      <Presence when={open}>
         <section aria-label="Settings">
           <h2>Settings</h2>
           <h3>Appearance</h3>
           <div className="looks" role="group" aria-label="Appearance">
+            <Thumb />
             {LOOKS.map(([id, label, icon]) => (
               <button key={id} type="button" aria-pressed={look === id} onClick={() => onLook(id)}><Icon name={icon} weight={2} />{label}</button>
             ))}
@@ -43,7 +45,7 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
           {BACKUP && <Backup />}
           <small className="kept">Keys are saved only on this computer.</small>
         </section>
-      )}
+      </Presence>
       <button type="button" className="round" aria-label="Settings" aria-expanded={open} onClick={() => onOpen(!open)}><Icon name="settings" size={22} /></button>
     </div>
   );

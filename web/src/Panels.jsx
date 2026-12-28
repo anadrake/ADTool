@@ -66,7 +66,7 @@ export function Border({ side, onResize, panels }) {
       if (room < 180) return end(() => panels.toggle(side));
       if (width - room < 200) return end(() => panels.fill(side));
       next = shares(workspace, room);
-      workspace.style.setProperty(`--${side}`, `${next[side]}%`);
+      workspace.style.setProperty(`--${side}`, `${next[side]}vw`);
       return undefined;
     };
     const end = (then) => {

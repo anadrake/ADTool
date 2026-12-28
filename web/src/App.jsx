@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import { LibraryContext, useLibrary } from './Library.jsx';
 import { Nav } from './Nav.jsx';
+import { changeScreen } from './motion.jsx';
 import { addOwnImages, addPrompt, newProject, placeBox, searchByImage, startSearch, upgrade } from './project.js';
 import { Settings } from './Settings.jsx';
 import { Start } from './Start.jsx';
-import { glide } from './ui.jsx';
 import { Workspace } from './Workspace.jsx';
 
 const TABS = 'adtool-tabs';
@@ -17,6 +17,7 @@ const idFromAddress = () => location.pathname.slice(BASE.length - 1).match(/^\/p
 export function App() {
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
+  const [arriving, setArriving] = useState(() => Boolean(idFromAddress())); // a project from the address is on its way
   const [settings, setSettings] = useState(false);
   const [models, setModels] = useState([]);
   const [usage, setUsage] = useState(null);
@@ -30,16 +31,19 @@ export function App() {
   // An open project adds itself, and keeps its name and picture up to date.
   const keepTab = useCallback((tab) => setTabs((all) => (all.some((t) => t.id === tab.id) ? all.map((t) => (t.id === tab.id ? tab : t)) : [...all, tab])), []);
 
+  const here = useRef(null);
+  here.current = project;
   const open = useCallback(async (id) => {
     try {
       const next = id ? upgrade(await api.loadProject(id)) : null;
-      glide(() => setProject(next));
+      changeScreen(() => setProject(next), !next ? 'home' : here.current ? 'fade' : 'open');
       setError('');
     } catch (err) {
       setProject(null);
       setError(err.message);
       if (err.status === 404) dropTab(id);
     }
+    setArriving(false);
   }, [dropTab]);
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export function App() {
     }
     history.pushState(null, '', `${BASE}p/${p.id}`);
     setError('');
-    return glide(() => setProject(p));
+    return changeScreen(() => setProject(p), 'open');
   }
 
   const visit = (path) => {
@@ -88,7 +92,7 @@ export function App() {
         {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onClose={closeTab} onHome={() => visit('')} />}
         {project ? (
           <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} onOpenProject={(id) => visit(`p/${id}`)} onHome={() => visit('')} />
-        ) : (
+        ) : !arriving && (
           <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
         )}
         <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
@@ -108,7 +112,7 @@ function useLook() {
   }, []);
   const pick = (look) => {
     localStorage.setItem(LOOK, look);
-    glide(() => setPicked(look));
+    changeScreen(() => setPicked(look));
   };
   return [picked ?? (dark ? 'dark' : 'light'), pick];
 }
