@@ -69,34 +69,22 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
 
   // A box added out of sight is brought into view.
   const known = useRef(new Set(project.boxes.map((b) => b.id)));
-  // Also holds the ones that are gone, which Undo can bring back.
-  const seen = useRef(new Set(known.current));
   const stage = useRef(null);
   useEffect(() => {
-    const now = new Set(project.boxes.map((b) => b.id));
     const added = project.boxes.find((b) => !known.current.has(b.id));
-    const alone = now.size && project.boxes.filter((b) => !seen.current.has(b.id)).length === 1;
-    const fresh = added && !seen.current.has(added.id);
-    known.current = now;
-    now.forEach((id) => seen.current.add(id));
+    known.current = new Set(project.boxes.map((b) => b.id));
     if (!added || folded) return;
-    // Asks once what a new image is for, when the box and the view have come to rest.
-    const ask = (wait) => {
-      if (added.images && fresh && alone) asking.current = setTimeout(() => openUse(added.id), wait);
-    };
     const { width, height } = room();
     const { x, y, zoom } = flow.getViewport();
     const left = added.x * zoom + x;
     const top = added.y * zoom + y;
-    if (left >= HOME.x - 10 && top >= HOME.y - 14 && left + widthOf(added) * zoom <= width && top + heightOf(added) * zoom <= height - barRoom()) return void ask(320);
+    if (left >= HOME.x - 10 && top >= HOME.y - 14 && left + widthOf(added) * zoom <= width && top + heightOf(added) * zoom <= height - barRoom()) return;
     const all = framing(project.boxes);
     if (all.zoom >= 0.5) flow.setViewport(all, smooth);
     else flow.setCenter(added.x + widthOf(added) / 2, added.y + heightOf(added) / 2, { zoom, ...smooth });
-    ask(smooth.duration + 60);
   }, [project.boxes, flow]);
 
   const [use, setUse] = useState(null);
-  const asking = useRef(0);
   /** Opens the "Use for" menu beside its box, so the pictures stay in sight, or under the button when there is no room. */
   function openUse(id) {
     const box = stage.current?.querySelector(`.box[data-id="${id}"]`);
@@ -111,16 +99,11 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
     setUse({ id, side, left, top: side === 'under' ? button.bottom + 6 - card.top : 0, from: card.top - area.top, floor: area.height - barRoom() });
   }
   useEffect(() => {
-    // A new image asks only if nothing else is touched first.
-    const away = (e) => {
-      clearTimeout(asking.current);
-      if (!e.target.closest?.('.use, .use-menu')) setUse(null);
-    };
+    const away = (e) => !e.target.closest?.('.use, .use-menu') && setUse(null);
     const key = (e) => e.key === 'Escape' && setUse(null);
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('keydown', key);
     return () => {
-      clearTimeout(asking.current);
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('keydown', key);
     };
@@ -277,15 +260,15 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
   );
 }
 
-/** What the image model takes from an image or a group. */
+/** What the image model takes from an image or a group. Choosing is optional. */
 function UseFor({ box, name, onPick }) {
   const { use, toggle } = useContext(UseMenu);
   const open = use?.id === box.id;
   const words = useWords(box);
   return (
     <>
-      <button type="button" className="use nodrag" aria-label={`Use ${name} for: ${words}`} aria-expanded={open} onClick={() => toggle(box.id)}>
-        <span>Use for</span><b>{words}</b><Icon name="down" size={13} weight={2.4} />
+      <button type="button" className="use nodrag" aria-label={words ? `Use ${name} for: ${words}` : `Refine what ${name} is used for`} aria-expanded={open} onClick={() => toggle(box.id)}>
+        {words ? <><span>Use for</span><b>{words}</b></> : <b>Refine</b>}<Icon name="down" size={13} weight={2.4} />
       </button>
       <Presence when={open}><UseChoices box={box} name={name} place={use} onPick={onPick} /></Presence>
     </>
@@ -308,7 +291,7 @@ function UseChoices({ box, name, place, onPick }) {
       style={{ zoom: 1 / zoom, top: place.top - up, left: place.side === 'under' ? place.left : undefined, '--from': `${place.side === 'under' ? up : up + 60}px` }}
     >
       {USES.map(({ id, label }) => (
-        <button key={id} type="button" aria-pressed={uses.includes(id)} onClick={() => uses.join() !== id && onPick(id)}>
+        <button key={id} type="button" aria-pressed={uses.includes(id)} onClick={() => onPick(id)}>
           <Icon name={id} size={19} />
           <span>{label}{id === 'style' && isGroup(box) && styleOf(box) && <small>{styleOf(box)}</small>}</span>
           <i><Icon name="check" size={12} weight={3} /></i>

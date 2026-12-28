@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, usesOf } from './project.js';
+import { bringBack, fillSearch, givesStyle, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 
@@ -114,7 +114,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   const describer = models.some((m) => m.id === 'google' && m.connected);
   const failed = useRef(new Set());
   const [describing, setDescribing] = useState(false);
-  const plain = describer && !describing && project.boxes.find((b) => isGroup(b) && usesOf(b).includes('style') && b.style?.of !== styleKey(b) && !failed.current.has(styleKey(b)));
+  const plain = describer && !describing && project.boxes.find((b) => givesStyle(b) && b.style?.of !== styleKey(b) && !failed.current.has(styleKey(b)));
   const waiting = plain ? styleKey(plain) : '';
   useEffect(() => {
     if (!waiting) return undefined;
