@@ -139,6 +139,7 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
       <ReactFlow
         nodes={nodes} edges={[]} nodeTypes={nodeTypes} defaultViewport={viewport.current ?? HOME} colorMode="light" minZoom={0.25} maxZoom={2}
         nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} deleteKeyCode={null}
+        proOptions={{ hideAttribution: true }}
         panOnDrag panOnScroll selectionOnDrag={false} zoomOnDoubleClick={false} onlyRenderVisibleElements
         onMoveEnd={(_, place) => { viewport.current = place; }}
         onNodesChange={onNodesChange}

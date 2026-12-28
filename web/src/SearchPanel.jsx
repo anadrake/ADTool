@@ -165,6 +165,7 @@ function Rail({ search, panels }) {
   return (
     <nav className="rail" aria-label="Search, folded">
       <PanelButton panel="search" open={false} panels={panels} />
+      <b>Search</b>
       {(pictures.length > 0 || nameOf(search)) && (
         <button type="button" className="folded" onClick={() => panels.toggle('search')}>
           <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>
