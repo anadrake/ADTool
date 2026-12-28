@@ -1,10 +1,10 @@
 // Stands in for ../src/api.js in the demo, which has no server. Searches and results were saved ahead of time,
 // and projects stay in the visitor's own browser. Nothing here can reach a paid service or take a key.
-import { LIKE_COST, SOURCES } from '../src/api.js';
+import { LIKE_COST, SOURCES, SPARE_COST } from '../src/api.js';
 import { styleKey } from '../src/project.js';
 import library from './library.json';
 
-export { LIKE_COST, SOURCES };
+export { LIKE_COST, SOURCES, SPARE_COST };
 export const lockedSources = () => ({ ids: [] });
 
 const BASE = import.meta.env.BASE_URL;
@@ -183,7 +183,7 @@ export async function searchSources(query, sourceIds, page) {
 /** More of the same topic. An image that isn't from the demo gets a topic by chance. */
 export function findLike(image, match, words, sourceIds, page) {
   const topic = topics.find((t) => t.images.includes(image.id)) ?? topics[image.id.length % topics.length];
-  const others = topic.images.filter((id) => id !== image.id);
+  const others = topic.images.filter((id) => id !== image.id && !image.group?.some((i) => i.id === id));
   const turn = topic.images.indexOf(image.id) + 1;
   return { web: wait(1200).then(() => ({ ...pageOf([...others.slice(turn), ...others.slice(0, turn)], page), credits: 2437 })), museums: null };
 }

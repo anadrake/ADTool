@@ -18,9 +18,9 @@ function sameTitle(a, b) {
  * Sorts images by how close they look to the target, and leaves out copies of it and of each other.
  * @param {{ title: string, look: number[][] }[]} images  look is [CLIP, DINOv2]
  * @param {{ copy?: number, least?: number }} limits  copy: how alike two images are before one is dropped.
- *   least: the lowest CLIP plus DINOv2 closeness that is kept.
+ *   known: images to leave out copies of, when the target is a mix of several. least: the lowest CLIP plus DINOv2 closeness that is kept.
  */
-export function rank(images, target, { copy = 0.9, least = -Infinity } = {}) {
+export function rank(images, target, { copy = 0.9, least = -Infinity, known = [target] } = {}) {
   const scored = images.map((image) => ({ image, near: image.look.map((v, k) => dot(v, target[k])) }));
   if (!scored.length) return [];
   const scale = [0, 1].map((k) => spread(scored.map((s) => s.near[k])));
@@ -28,7 +28,7 @@ export function rank(images, target, { copy = 0.9, least = -Infinity } = {}) {
 
   const kept = [];
   for (const s of scored.sort((a, b) => score(b) - score(a))) {
-    if (s.near[1] >= 0.85 || s.near[0] + s.near[1] < least) continue;
+    if (known.some((k) => dot(k[1], s.image.look[1]) >= 0.85) || s.near[0] + s.near[1] < least) continue;
     const isCopy = kept.some((k) => {
       const alike = dot(k.image.look[1], s.image.look[1]);
       // Scans of one print can differ a lot in color, so a matching title counts too.

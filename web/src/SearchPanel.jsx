@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LIKE_COST, SOURCES } from './api.js';
+import { LIKE_COST, SOURCES, SPARE_COST } from './api.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { PanelButton } from './Panels.jsx';
@@ -22,7 +22,7 @@ export function SearchPanel(props) {
   );
 }
 
-function Search({ project, status, left, credits, scale, box, canUndo, locked, change, update, onUndo, onRun, onConnect, onPreview, onScale }) {
+function Search({ project, status, left, spare, credits, scale, box, canUndo, locked, change, update, onUndo, onRun, onConnect, onPreview, onScale }) {
   const search = searchOf(project);
   const { id } = search;
   const images = visible(search);
@@ -63,9 +63,9 @@ function Search({ project, status, left, credits, scale, box, canUndo, locked, c
         />
       )}
       <div className="tools">
-        <Sources like={Boolean(search.like)} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
+        <Sources like={Boolean(search.like)} spare={spare} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
         {status.museums && <small role="status">Museums coming…</small>}
-        {left !== null && <small className="left" title="Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.">{left} <span>searches </span>left</small>}
+        {left !== null && !spare && <small className="left" title="Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.">{left} <span>searches </span>left</small>}
         <label className="scale" title="Image size">
           <input type="range" min="0.5" max="2.4" step="0.05" aria-label="Image size" value={scale} onChange={(e) => onScale(Number(e.target.value))} />
           <svg aria-hidden="true" width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="1" y="8" width="7" height="7" rx="1.5" /><rect x="11" y="1" width="14" height="14" rx="2.5" /></svg>
@@ -125,7 +125,7 @@ function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) 
   );
 }
 
-function Sources({ like, credits, chosen, onChange }) {
+function Sources({ like, spare, credits, chosen, onChange }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
   const names = SOURCES.filter((s) => chosen.includes(s.id)).map((s) => s.label);
@@ -147,7 +147,7 @@ function Sources({ like, credits, chosen, onChange }) {
           ))}
           <small>
             {!cost && 'Free, no searches used'}
-            {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : `Uses ${cost} of your searches each time`)}
+            {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : spare ? `Uses ${cost * SPARE_COST} Serper credits each time` : `Uses ${cost} of your searches each time`)}
           </small>
         </div>
       )}

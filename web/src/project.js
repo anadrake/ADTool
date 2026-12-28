@@ -48,6 +48,12 @@ export function searchLike(p, image) {
   return startSearch(p, { like: image, likeOf: from.ran || from.likeOf || '', sources: DEFAULT_SOURCES });
 }
 
+/** Refines a group: finds more images like all of its images together. What gets added joins the same group. */
+export function searchLikeGroup(p, box) {
+  const group = box.images.map(({ id, thumbUrl, imageUrl }) => ({ id, thumbUrl, imageUrl }));
+  return startSearch(p, { like: { ...box.images[0], group }, likeOf: box.name, into: box.id, sources: DEFAULT_SOURCES });
+}
+
 /** Starts a search from any image. `match` says what the results should share with it: style, colors, subject or layout. */
 export const searchByImage = (p, image, match) => startSearch(p, { like: image, match, sources: DEFAULT_SOURCES });
 

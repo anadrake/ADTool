@@ -8,7 +8,7 @@ import { asInput, Output } from './Output.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
+import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { glide } from './ui.jsx';
@@ -233,6 +233,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     if (!open.search) panels.toggle('search');
     setShelf(!shelf || !open.search);
   };
+  const findLikeGroup = (group) => {
+    setShelf(false);
+    change((p) => searchLikeGroup(p, group));
+    if (!open.search) panels.toggle('search');
+  };
   const place = (kept) => {
     change((p) => placeBox(p, kept));
     if (!open.canvas) panels.toggle('canvas');
@@ -245,7 +250,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       style={{ '--search': widths.search && `${widths.search}%`, '--output': widths.output && `${widths.output}%` }}
     >
       <SearchPanel
-        project={project} left={left} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
+        project={project} left={left} spare={!(left > 0) && models.some((m) => m.id === 'serper' && m.connected)} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
         shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={() => setShelf(false)} />}
         change={change} update={update} onRun={run} onUndo={undo}
         onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
@@ -254,7 +259,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       />
       {open.canvas ? (
         <Canvas
-          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} onLibrary={openLibrary}
+          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} onMoreLike={findLikeGroup} onLibrary={openLibrary}
           onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         >
           <GenerateBar

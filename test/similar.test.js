@@ -98,3 +98,18 @@ test('an image search asks for what should match, and refuses anything else', as
   assert.match(asked()[1], /its style: /);
   await assert.rejects(similar.web({ image: start, match: ['price'], sites: [''] }), { status: 400 });
 });
+
+test('a group is searched as a whole, and copies of its images are left out', async () => {
+  const { similar, calls } = fake();
+  const other = { thumbUrl: 'https://t/other.jpg', imageUrl: 'https://o/other.jpg' };
+  await similar.web({ image: { ...start, group: [start, other] }, sites: [''] });
+  const [, body] = calls.find(([url]) => url.includes('generativelanguage'));
+  const { parts } = JSON.parse(body).contents[0];
+  assert.equal(parts.length, 3, 'the words and both images');
+  assert.match(parts[0].text, /these\. They were grouped/);
+  await assert.rejects(similar.web({ image: { ...start, group: 'x' }, sites: [''] }), { status: 400 });
+
+  const image = (title, look) => ({ title, look: [look, look] });
+  const kept = rank([image('copy of the second', [0, 1]), image('new', [0.6, 0.8])], [[0.7, 0.7], [0.7, 0.7]], { known: [[[1, 0], [1, 0]], [[0, 1], [0, 1]]] });
+  assert.deepEqual(kept.map((i) => i.title), ['new']);
+});

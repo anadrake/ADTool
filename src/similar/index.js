@@ -29,19 +29,19 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
     return kept.get(id);
   }
 
-  const begin = (image, match, words) => once(['begin', image.thumbUrl, match, words], async () => {
-    const copy = await loadReference(image, store, { fetch, smallFirst: true });
-    if (!copy) throw new SearchError('That image could not be read, so there is nothing to compare with');
-    const [style, target] = await Promise.all([
-      once(['words', image.thumbUrl, match, words], () => charge(() => styleWords(copy, match, words, deps))),
-      look(copy),
+  const begin = (image, match, words) => once(['begin', idOf(image), match, words], async () => {
+    const copies = (await Promise.all(membersOf(image).map((i) => loadReference(i, store, { fetch, smallFirst: true })))).filter(Boolean);
+    if (!copies.length) throw new SearchError('That image could not be read, so there is nothing to compare with');
+    const [style, known] = await Promise.all([
+      once(['words', idOf(image), match, words], () => charge(() => styleWords(copies, match, words, deps))),
+      Promise.all(copies.map(look)),
     ]);
-    return { style, target };
+    return { style, known, target: middle(known) };
   });
 
   // One batch at a time, so the first to arrive isn't slowed down by the next.
   let queue = Promise.resolve();
-  async function sort(images, target, limits, patience) {
+  async function sort(images, { target, known }, limits, patience) {
     const files = new Map();
     await each(images, 24, async (image) => {
       const file = await loadReference({ thumbUrl: image.thumbUrl, imageUrl: image.thumbUrl }, store, { fetch, smallFirst: true, patience });
@@ -53,7 +53,7 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
         const numbers = await look(file).catch(() => null);
         if (numbers) seen.push({ ...image, look: numbers });
       }
-      return rank(seen, target, limits).map(({ look: _, ...image }) => image);
+      return rank(seen, target, { ...limits, known }).map(({ look: _, ...image }) => image);
     });
     queue = sorted.catch(() => {});
     return sorted;
@@ -62,19 +62,20 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
   function check(image, match = ['style']) {
     if (!Array.isArray(match) || !match.length || !match.every((m) => Object.hasOwn(MATCHES, m))) throw new SearchError('Choose what should match', 400);
     if (typeof image?.thumbUrl !== 'string' || typeof image?.imageUrl !== 'string') throw new SearchError('Choose an image first', 400);
+    if (image.group && (!Array.isArray(image.group) || !image.group.every((i) => typeof i?.thumbUrl === 'string' && typeof i.imageUrl === 'string'))) throw new SearchError('Choose an image first', 400);
     if (!env.GEMINI_API_KEY) throw new SearchError('More Like This needs Nano Banana connected. Add the key in Settings', NEEDS_KEY);
   }
 
   async function web({ image, match = ['style'], words = '', sites = [], page = 0 }) {
     check(image, match);
     if (!env[envName]) throw new SearchError('More Like This needs a Serper key. Add yours in Settings', NEEDS_KEY);
-    const { results, hasMore } = await once(['web', image.thumbUrl, match, words, sites, page], async () => {
-      const { style, target } = await begin(image, match, words);
+    const { results, hasMore } = await once(['web', idOf(image), match, words, sites, page], async () => {
+      const { style, ...near } = await begin(image, match, words);
       const found = await Promise.allSettled(plan(style.web, sites, page).map((job) => findImages(job, deps)));
       const ok = found.filter((f) => f.status === 'fulfilled').map((f) => f.value);
       if (!ok.length) throw found[0]?.reason ?? new SearchError('Google could not describe that image');
       const images = unique(ok.flat());
-      return { results: await sort(images, target), hasMore: images.length >= 20 };
+      return { results: await sort(images, near), hasMore: images.length >= 20 };
     });
     return { results, hasMore, credits: await creditsLeft(deps) };
   }
@@ -94,13 +95,13 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
 
   async function museums({ image, match = ['style'], words = '', page = 0 }) {
     check(image, match);
-    return once(['museums', image.thumbUrl, match, words, page], async () => {
-      const { style, target } = await begin(image, match, words);
+    return once(['museums', idOf(image), match, words, page], async () => {
+      const { style, ...near } = await begin(image, match, words);
       const found = await Promise.allSettled(style.museum.map((query) => searchImages({ query, provider: 'museums', page }, deps)));
       const ok = found.filter((f) => f.status === 'fulfilled').map((f) => f.value);
       if (!ok.length) throw found[0]?.reason ?? new SearchError('Google could not describe that image');
       const images = unique(ok.flatMap((r) => r.results.slice(0, PER_TERM)));
-      return { results: (await sort(images, target, MUSEUM_LIMITS, 6_000)).slice(0, SHOW), hasMore: ok.some((r) => r.hasMore) };
+      return { results: (await sort(images, near, MUSEUM_LIMITS, 6_000)).slice(0, SHOW), hasMore: ok.some((r) => r.hasMore) };
     });
   }
 
@@ -117,6 +118,19 @@ export function plan(phrases, sites, page) {
     const key = `${query} ${site}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
     return { query, site, page: page * 2 + counts.get(key) };
+  });
+}
+
+// A search can start from a whole group. Its first image then carries the others in `group`.
+const membersOf = (image) => (image.group?.length ? image.group.slice(0, GROUP) : [image]);
+const idOf = (image) => membersOf(image).map((i) => i.thumbUrl).sort().join(' ');
+
+/** The point between several images: the average of their numbers, brought back to length 1. */
+function middle(looks) {
+  return looks[0].map((first, k) => {
+    const sum = first.map((_, i) => looks.reduce((n, l) => n + l[k][i], 0));
+    const length = Math.hypot(...sum);
+    return sum.map((x) => x / length);
   });
 }
 

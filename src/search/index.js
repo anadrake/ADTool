@@ -1,4 +1,5 @@
 import * as serpapi from './providers/serpapi.js';
+import * as serper from './providers/serper.js';
 import * as met from './providers/met.js';
 import * as rijksmuseum from './providers/rijksmuseum.js';
 import * as artic from './providers/artic.js';
@@ -17,7 +18,7 @@ import { NEEDS_KEY, SearchError } from './http.js';
 export { NEEDS_KEY, SearchError };
 
 // To add a service: write providers/<name>.js and list it here.
-const providers = new Map([serpapi, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana].map((p) => [p.id, p]));
+const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana].map((p) => [p.id, p]));
 
 const ALL_MUSEUMS = 'museums';
 
@@ -66,9 +67,15 @@ export async function searchImages(
   if (!Number.isInteger(page) || page < 0) throw new SearchError('Invalid page', 400);
   checkSite(site);
   if (site && !p.supportsSite) throw new SearchError(`${p.label} can't be limited to one site`, 400);
-  if (!p.isConfigured(env)) throw new SearchError(`${p.label} needs an API key. Add yours in Settings`, NEEDS_KEY);
+  // Serper steps in when SerpApi has no key or no searches left.
+  const spare = p === serpapi && serper.isConfigured(env) ? serper : null;
+  if (!p.isConfigured(env) && !spare) throw new SearchError(`${p.label} needs an API key. Add yours in Settings`, NEEDS_KEY);
 
-  const { results, hasMore, unavailable = [] } = await p.search({ query: query.trim(), site, page }, { env, fetch });
+  const ask = (service) => service.search({ query: query.trim(), site, page }, { env, fetch });
+  const { results, hasMore, unavailable = [] } = await (p.isConfigured(env) ? ask(p) : ask(spare)).catch((err) => {
+    if (!spare || err.status !== 429) throw err;
+    return ask(spare);
+  });
   return { provider: id, query: query.trim(), site, page, results, hasMore, unavailable };
 }
 

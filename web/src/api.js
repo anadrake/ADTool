@@ -38,6 +38,8 @@ export const SOURCES = [
 /** Sources whose service has no key yet. Normal web searches go through SerpApi, and More Like This through Serper. */
 export function lockedSources(models, like) {
   const service = models.find((m) => m.id === (like ? 'serper' : 'serpapi'));
+  // Serper answers normal searches too when SerpApi can't.
+  if (!like && models.some((m) => m.id === 'serper' && m.connected)) return { service, ids: [] };
   return service && !service.connected ? { service, ids: SOURCES.filter((s) => s.web).map((s) => s.id) } : { service, ids: [] };
 }
 
@@ -63,6 +65,8 @@ export async function searchSources(query, sourceIds, page) {
 
 /** Serper credits for one More Like This, however many web sources are chosen. */
 export const LIKE_COST = 10;
+/** Serper credits for a normal search in one place, when Serper stands in for SerpApi. */
+export const SPARE_COST = 4;
 
 /**
  * Looks for images that share something with `image`: its style, unless `match` says otherwise. Words are optional.

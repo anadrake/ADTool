@@ -216,3 +216,19 @@ test('every search service checks its own key and never repeats it', async () =>
   const accept = async () => Response.json({ balance: 5, total_searches_left: 5, response: { rows: [], rowCount: 0 }, items: [], totalResults: 0 });
   for (const service of services) await service.checkKey('secret-key', { fetch: accept });
 });
+
+test('Serper steps in when SerpApi has no key or no searches left', async () => {
+  const asked = [];
+  const fetch = async (url, options = {}) => {
+    asked.push(url);
+    if (url.includes('serpapi.com')) return Response.json({}, { status: 429 });
+    const { page } = JSON.parse(options.body);
+    return Response.json({ images: [{ title: 'x', imageUrl: `https://o/${page}`, thumbnailUrl: `https://t/${page}`, link: 'https://www.pinterest.com/pin/1' }] });
+  };
+  const search = (env) => searchImages({ query: 'poster', site: 'pinterest.com', provider: 'serpapi' }, { env, fetch });
+  assert.equal((await search({ SERPAPI_KEY: 'a', SERPER_KEY: 'b' })).results.length, 4);
+  assert.match(asked[0], /serpapi/);
+  assert.equal((await search({ SERPER_KEY: 'b' })).results.length, 4);
+  await assert.rejects(search({ SERPAPI_KEY: 'a' }), { status: 429 });
+  await assert.rejects(search({}), { status: 428 });
+});

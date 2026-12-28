@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react';
-import { addFiles } from './api.js';
+import { addFiles, LIKE_COST } from './api.js';
 import { addOwnImages, addPrompt, addSketch, editBox, heightOf, isGroup, isSketch, placeBox, putImage, removeBox, removeImage, styleOf, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { SketchPad } from './Sketch.jsx';
@@ -14,13 +14,15 @@ export function Canvas(props) {
   return <ReactFlowProvider><Board {...props} /></ReactFlowProvider>;
 }
 
-function Board({ project, layout, viewport, panels, change, update, shelf, onFindMore, onLibrary, onUndo, onPreview, children }) {
+function Board({ project, layout, viewport, panels, change, update, shelf, onFindMore, onMoreLike, onLibrary, onUndo, onPreview, children }) {
   const flow = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [problem, setProblem] = useState('');
   const open = useRef(onPreview);
   open.current = onPreview;
-  const actions = useMemo(() => ({ change, update, onPreview: (...args) => open.current(...args) }), [change, update]);
+  const more = useRef(onMoreLike);
+  more.current = onMoreLike;
+  const actions = useMemo(() => ({ change, update, onPreview: (...args) => open.current(...args), onMoreLike: (box) => more.current(box) }), [change, update]);
 
   // The project holds the boxes. React Flow keeps its own copy, so dragging stays smooth.
   useEffect(() => {
@@ -166,7 +168,7 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
   );
 }
 
-function Box({ data: { box, change, update, onPreview } }) {
+function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
   const first = useFirst(box.id);
   const group = isGroup(box);
   const style = group && styleOf(box);
@@ -183,11 +185,14 @@ function Box({ data: { box, change, update, onPreview } }) {
       </header>
       {group && <p title={style}>{style ? `Style: ${style}` : `${box.images.length} images, one style`}</p>}
       {box.images ? (
-        <ul>
-          {box.images.map((image, i) => (
-            <BoxImage key={image.id} box={box} image={image} group={group} onOpen={(e) => onPreview(box.images, i, e)} onRemove={() => change((p) => removeImage(p, box.id, image.id))} />
-          ))}
-        </ul>
+        <>
+          <ul>
+            {box.images.map((image, i) => (
+              <BoxImage key={image.id} box={box} image={image} group={group} onOpen={(e) => onPreview(box.images, i, e)} onRemove={() => change((p) => removeImage(p, box.id, image.id))} />
+            ))}
+          </ul>
+          {group && <button type="button" className="like nodrag" title={`Finds images like this whole group. Uses ${LIKE_COST} Serper credits`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
+        </>
       ) : sketch ? <Sketch box={box} change={change} /> : (
         <textarea className="nodrag nowheel" aria-label="Prompt" placeholder="Describe the image you want" value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />
       )}

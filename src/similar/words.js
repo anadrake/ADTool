@@ -14,7 +14,7 @@ export const MATCHES = {
   layout: 'its layout: where things sit, how much is empty, and how the lettering is placed',
 };
 
-const search = (match, wish) => `You help an art director find more images that share something with this one: ${match.map((m) => MATCHES[m]).join('; and ')}.
+const search = (match, wish, several) => `You help an art director find more images that share something with ${several ? 'these. They were grouped because they belong together. Describe what most of them have in common, not any one of them' : 'this one'}: ${match.map((m) => MATCHES[m]).join('; and ')}.
 For "web", write 5 image search phrases, each 3 to 5 words. Describe what should be shared, and nothing that only this image has. Add the kind of thing it is (poster, packaging, photo and so on).
 Never name the exact work, its maker, or any words printed in it. Make the phrases different from each other.
 For "museum", write 5 search terms of 1 or 2 words that museum catalogs use for works that would look like this: object types, techniques, subjects or movements.${
@@ -43,11 +43,11 @@ async function ask(text, images, schema, { env, fetch }) {
 }
 
 /**
- * Describes an image's style as search words.
+ * Describes the style of one image, or what a group shares, as search words.
  * @returns {Promise<{ web: string[], museum: string[], cost: number }>} cost in dollars
  */
-export async function styleWords(image, match, wish, deps) {
-  const { web, museum, cost } = await ask(search(match, wish), [image], { web: LIST, museum: LIST }, deps);
+export async function styleWords(images, match, wish, deps) {
+  const { web, museum, cost } = await ask(search(match, wish, images.length > 1), images, { web: LIST, museum: LIST }, deps);
   return { web: web.slice(0, 5), museum: museum.slice(0, 5), cost };
 }
 

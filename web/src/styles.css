@@ -254,10 +254,10 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 .tile .add, .tile .mark { position: absolute; top: 7px; opacity: 0; transition: opacity .12s; }
 .tile .add { right: 7px; }
 .tile .mark { left: 7px; z-index: 1; }
-.tile .like { position: absolute; bottom: 7px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 99px; background: rgb(9 7 13 / .88); font-size: 14px; font-weight: 600; white-space: nowrap; color: #fff; opacity: 0; transition: opacity .12s; }
+:is(.tile, .box) .like { position: absolute; bottom: 7px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 99px; background: rgb(9 7 13 / .88); font-size: 14px; font-weight: 600; white-space: nowrap; color: #fff; opacity: 0; transition: opacity .12s; }
 @container (max-width: 150px) { .tile .like { gap: 0; padding: 0 9px; font-size: 0; } }
-.tile .like:hover { background: var(--accent); color: var(--ink); }
-.tile:hover .like, .tile:has(:focus-visible) .like, .tile:hover .add, .tile:hover .mark, .tile:has(:focus-visible) .add, .tile:has(:focus-visible) .mark, .added .add { opacity: 1; }
+:is(.tile, .box) .like:hover { background: var(--accent); color: var(--ink); }
+.tile:hover .like, .box:hover .like, .box .like:focus-visible, .tile:has(:focus-visible) .like, .tile:hover .add, .tile:hover .mark, .tile:has(:focus-visible) .add, .tile:has(:focus-visible) .mark, .added .add { opacity: 1; }
 .tile.added .add { background: var(--accent); color: var(--ink); }
 .status { padding: 12px 4px; color: var(--quiet); font-size: 15px; }
 .status:empty { display: none; }
@@ -343,6 +343,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .box.images { transition: background-color .16s, box-shadow .2s; }
 .box.images.over { background: var(--drop); }
 .box header .remove { width: 34px; height: 34px; background: none; }
+.box .like { bottom: 22px; }
 .box ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .box li { position: relative; }
 .box li img { display: block; width: 100%; height: 132px; object-fit: cover; }
@@ -623,7 +624,7 @@ section.canvas { view-transition-name: canvas; }
 ::view-transition-old(*), ::view-transition-new(*) { height: 100%; animation-duration: .24s; object-fit: cover; object-position: 0 0; overflow: clip; }
 ::view-transition-group(generate), ::view-transition-group(settings) { z-index: 1; }
 
-@media (hover: none) { .border span, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box li .remove { opacity: 1; } }
+@media (hover: none) { .border span, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box .like, .box li .remove { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::backdrop, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
   .toast.gone { animation: fade-away 0s 25s forwards !important; }
