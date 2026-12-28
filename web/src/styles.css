@@ -319,10 +319,16 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .strip { position: absolute; top: 84px; left: 16px; display: grid; gap: 2px; width: 72px; padding: 6px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); font-size: 13px; font-weight: 600; text-align: center; }
 .strip > span { padding: 4px 0; color: var(--quiet); font-weight: 700; }
 .strip button, .strip label { position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; height: 58px; border-radius: 12px; cursor: pointer; }
+/* In a short window everything moves closer together, so the words still fit above the bottom bar. */
 @media (max-height: 700px) {
-  .strip { width: 56px; font-size: 0; }
+  .strip { font-size: 12px; }
   .strip > span { display: none; }
-  .strip button, .strip label { gap: 0; height: 44px; }
+  .strip button, .strip label { gap: 2px; height: 46px; }
+  .strip svg { width: 18px; height: 18px; }
+}
+@media (max-height: 530px) {
+  .strip { width: 98px; font-size: 13px; }
+  .strip button, .strip label { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; height: 34px; padding: 0 10px; }
 }
 .strip button:hover, .strip label:hover { background: var(--ct); }
 .react-flow { --xy-background-color: transparent; }
@@ -385,13 +391,22 @@ section.canvas { container: canvas / inline-size; }
 @container canvas (max-width: 640px) {
   .generate { width: calc(100% - 24px); }
   .controls { flex-wrap: wrap; justify-content: center; }
-  .controls > .pick:first-child { flex: 1; }
+  .controls > .pick:first-child { flex: 1 1 90px; }
   .controls > .pick:first-child > button { width: 100%; justify-content: space-between; }
   .controls .accent { order: 1; flex: 1 0 100%; justify-content: center; margin: 0; }
   .pick .menu:not(.wide) { right: 0; left: auto; }
+  .controls > .pick:first-child { min-width: 0; }
+  .pick > button { gap: 6px; padding: 0 10px 0 12px; font-size: 15px; }
+  .pick > button b { overflow: hidden; text-overflow: ellipsis; }
+  .pick > button span { min-width: 0; }
   .pick .menu.wide { left: 0; width: min(344px, 100cqw - 44px); }
   section.canvas > header > span:not(.problem) { display: none; }
 }
+@container canvas (max-width: 400px) {
+  .pick:not(:first-child) > button svg { display: none; }
+  .pick:not(:first-child) > button { padding: 0 12px; }
+}
+@container canvas (max-width: 340px) { .pick > button svg { display: none; } }
 @container searches (max-width: 520px) { .left span, .tools > small:not(.left) { display: none; } }
 @media (max-width: 1000px) { .workspace.with-output.with-canvas { --o: minmax(300px, var(--output, 50%)); } }
 
