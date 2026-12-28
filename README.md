@@ -41,6 +41,14 @@ The first start adds four sample projects made with museum images. Delete them w
 
 Projects save themselves to `data/`, which git ignores along with `.env`.
 
+## As a Mac app
+
+`npm install`, then `npm run mac` builds **AD Tool.app** and puts it in Applications: its own window, no Terminal and nothing to start first. It is made for the Mac it is built on.
+
+- It keeps its own projects and keys in `~/Library/Application Support/AD Tool`. The first build copies what the browser version has there, and leaves the originals alone. From then on the two are separate. To carry work across, use **Backup** in Settings.
+- To update it, get the newest code, quit AD Tool and run `npm run mac` again. Projects and keys stay.
+- To change the icon, replace `desktop/icon.png` (1024 x 1024, with the empty edge Mac icons have) and run it again.
+
 ## What works so far
 
 Start screen, searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds museum works in the same style: Google writes search words for the image, on your Nano Banana key, and this computer sorts what the museums return by look. The first use downloads about 120 MB into `data/models`.
@@ -64,6 +72,8 @@ Images cost money on your own key. The Generate bar shows this month's spending,
 - `web/`: the app's pages. `web/src/project.js` holds every change to a project.
 - `web/demo/`: what the online version needs instead of a server. `ask.js` runs the app's own code in the page, and `node.js` stands in for the parts of Node it uses. `npm run demo` builds it into `dist-demo/`.
 - `src/server.js`: the small local server. Keys stay here and never reach the page.
+- `src/site.js`: the page, its files and pictures, for the server and the Mac app.
+- `desktop/`: the Mac app. `main.js` is its window, `build.js` makes and installs it.
 - `src/app.js`: answers everything the page asks for, on the server and online.
 - `src/search/`: search services.
 - `src/runs.js`: makes images, keeps their recipes and enforces the monthly limit.

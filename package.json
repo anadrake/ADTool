@@ -1,14 +1,17 @@
 {
   "name": "adtool",
   "private": true,
-  "version": "0.2.0",
+  "productName": "AD Tool",
+  "version": "0.3.0",
   "type": "module",
+  "main": "desktop/main.js",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "start": "vite build --logLevel warn && node --env-file-if-exists=.env src/server.js",
     "demo": "vite build --config vite.demo.config.js --logLevel warn",
+    "mac": "npm ci --prefix desktop --no-audit --no-fund && vite build --logLevel warn && node desktop/build.js",
     "image-test": "node --env-file-if-exists=.env scripts/compare-references.js",
     "test": "node --test"
   },

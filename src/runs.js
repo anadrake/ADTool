@@ -20,6 +20,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   const projects = new Map(); // project id: promise of its runs, newest first
   let usage; // { limit, months: { '2026-12': dollars } }
   let reserved = 0;
+  let working = 0;
   let writing = Promise.resolve();
 
   // One write at a time, each beside the old copy and then swapped in.
@@ -132,7 +133,8 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     runs.unshift(run);
     const save = () => write(pathOf(projectId), runs);
     await save();
-    run.done = work({ run, model, key, each, save });
+    working += 1;
+    run.done = work({ run, model, key, each, save }).finally(() => { working -= 1; });
     // The promise is for tests. It is left out of what is saved and sent.
     Object.defineProperty(run, 'done', { enumerable: false });
     return run;
@@ -161,5 +163,8 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     }));
   }
 
-  return { list, copy, bringBack, start, charge, getUsage, setLimit };
+  /** Whether images are being made right now. */
+  const isWorking = () => working > 0;
+
+  return { list, copy, bringBack, start, charge, getUsage, setLimit, isWorking };
 }

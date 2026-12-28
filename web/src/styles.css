@@ -841,3 +841,10 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
   .ways { grid-template-columns: 1fr 1fr; }
   .workspace { overflow: auto hidden; grid-template-columns: var(--s) minmax(320px, 1fr) var(--o); }
 }
+
+/* In the Mac app's own window. The top bar holds the window buttons, and dragging it moves the window */
+[data-desktop] .nav { padding-left: 92px; transition: padding .3s; }
+[data-desktop][data-filled] .nav { padding-left: 16px; }
+[data-desktop] .nav, [data-desktop] .app:not(:has(> .nav))::before { -webkit-app-region: drag; }
+[data-desktop] .app:not(:has(> .nav))::before { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 10; height: 40px; }
+[data-desktop] :is(.nav button, .nav li, .settings, dialog) { -webkit-app-region: no-drag; }
