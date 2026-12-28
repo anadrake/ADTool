@@ -1,8 +1,8 @@
 // Ana's settings, from the mock-ups: 40b for light, 50 for dark. `turn` is the seconds for one full turn of the colors,
-// and `mid` is where the last color starts to come in.
+// and `ease` blends all four colors in one long curve.
 const LOOKS = {
   light: {"density": 92, "scale": 138, "waviness": 143, "thickness": 350, "variance": 238, "opacity": 13, "line": "#476896", "c1": "#bbd2ea", "c2": "#e2e6ee", "c3": "#f6ebe2", "c4": "#f2ccb5", "angle": 53, "seed": 0, "speed": 0, "morph": 31, "breathe": 34, "softness": 50, "line2": "#9f5f44"},
-  dark: {"density": 92, "scale": 138, "waviness": 143, "thickness": 350, "variance": 238, "opacity": 22, "line": "#04050c", "c1": "#233661", "c2": "#222139", "c3": "#41283c", "c4": "#724b46", "angle": 53, "seed": 0, "speed": 0, "morph": 31, "breathe": 34, "softness": 50, "line2": "#0b0408", "turn": 75, "mid": 0.56},
+  dark: {"density": 92, "scale": 138, "waviness": 143, "thickness": 350, "variance": 238, "opacity": 22, "line": "#04050c", "c1": "#233661", "c2": "#222139", "c3": "#41283c", "c4": "#724b46", "angle": 53, "seed": 0, "speed": 0, "morph": 31, "breathe": 34, "softness": 50, "line2": "#0b0408", "turn": 75, "ease": 1},
 };
 // The moving background. Returns a function that stops it. The plain colors underneath show if this can't run.
 export function moveBackground(cv, look) {
@@ -25,7 +25,7 @@ void main(){
  o=vec4(p,noi(q,vec2(10,7),4).r,noi(q,vec2(8,6),5).r,dot(P/F-.5,D)/(abs(D.x)+abs(D.y))+.5+.18*(noi(P,vec2(6,5),6).r-.5));}`;
 const LINES=`#version 300 es
 precision highp float;precision highp sampler2D;
-uniform sampler2D H,L;uniform float soft,dens,thk,vary,opa,pmin,R;uniform vec3 lc,lc2,g[4];uniform float turn,glow,mid;out vec4 o;
+uniform sampler2D H,L;uniform float soft,dens,thk,vary,opa,pmin,R;uniform vec3 lc,lc2,g[4];uniform float turn,glow,ease;out vec4 o;
 void main(){
  vec2 u=gl_FragCoord.xy/R/2.+3.5,b=floor(u),f=u-b,a=1.-f;
  vec4 X=vec4(a.x*a.x*a.x,4.-6.*f.x*f.x+3.*f.x*f.x*f.x,4.-6.*a.x*a.x+3.*a.x*a.x*a.x,f.x*f.x*f.x)/6.,Y=vec4(a.y*a.y*a.y,4.-6.*f.y*f.y+3.*f.y*f.y*f.y,4.-6.*a.y*a.y+3.*a.y*a.y*a.y,f.y*f.y*f.y)/6.;
@@ -39,8 +39,9 @@ void main(){
  float m=.13,wd=min(m*pow(r.x/m*(.55+.9*v.g),vary)*thk,.92);
  float op=clamp(mix(.6,r.y*(.45+.75*v.b),min(vary,1.6)),0.,1.);
  op*=smoothstep(soft*.1,soft,calm); // lines melt into the color before they meet, so no corner ever shows
- float l=clamp((wd*.5-d)/px+.5,0.,1.)*op*clamp(.19*max(1.,dens)/(px*R*.5),0.,1.),t=clamp(v.a,0.,1.);
- vec3 c=t<.45?mix(g[0],g[1],t/.45):t<mid?mix(g[1],g[2],(t-.45)/(mid-.45)):mix(g[2],g[3],mix((t-mid)/(1.-mid),smoothstep(mid,1.,t),(.8-mid)*4.));
+ float l=clamp((wd*.5-d)/px+.5,0.,1.)*op*clamp(.19*max(1.,dens)/(px*R*.5),0.,1.),t=clamp(v.a,0.,1.),q=smoothstep(-.15,1.15,v.a),z1=1.-q;
+ vec3 c=t<.45?mix(g[0],g[1],t/.45):t<.8?mix(g[1],g[2],(t-.45)/.35):mix(g[2],g[3],(t-.8)/.2);
+ c=mix(c,z1*z1*z1*g[0]+3.*z1*z1*q*g[1]+3.*z1*q*q*g[2]+q*q*q*g[3],ease); // ease: one long curve through all four colors, with no point where the color turns
  vec2 M=gl_FragCoord.xy/R-vec2(720.,450.);float k=.5+.5*sin(dot(M,vec2(cos(turn),sin(turn)))/250.+v.g*2.);
  vec3 ln=mix(lc,lc2,smoothstep(.12,.88,k));float sh=pow(.5+.5*sin(dot(M,vec2(.8,-.6))/230.+p*.3-glow),10.); // a soft band of light passes over the lines
  c=mix(c,mix(ln,vec3(step(.3,dot(lc,vec3(.333)))),sh*.8),clamp(l*opa*(1.+1.5*sh),0.,1.));uvec2 h=uvec2(gl_FragCoord.xy);uint z=h.x*1973u+h.y*9277u+26699u;z=(z^(z>>13))*1274126177u;z^=z>>16;
@@ -81,7 +82,7 @@ function draw(){
   const put=(P,o)=>{gl.useProgram(P.pr);for(const n in o)gl.uniform1f(P.u(n),o[n])},dens=2**((S.density-50)/(S.density>50?42:25)),vary=S.variance/100;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,GW,GH);put(A,{dens,vary,scl:S.scale/100*(1+S.breathe/100*Math.sin(a)),wav:S.waviness/100,ang:S.angle*Math.PI/180+spin});gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);put(B,{soft:8+S.softness,dens,vary,thk:S.thickness/100,opa:S.opacity/100,pmin:T.pmin,R:r});
-  gl.uniform1f(B.u('mid'),S.mid||.8);gl.uniform1f(B.u('turn'),.8+spin);gl.uniform1f(B.u('glow'),clock*Math.PI/14);gl.uniform3fv(B.u('lc'),rgb(S.line));gl.uniform3fv(B.u('lc2'),rgb(S.line2));gl.uniform3fv(B.u('g'),['c1','c2','c3','c4'].flatMap(k=>rgb(S[k])));gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.uniform1f(B.u('ease'),S.ease||0);gl.uniform1f(B.u('turn'),.8+spin);gl.uniform1f(B.u('glow'),clock*Math.PI/14);gl.uniform3fv(B.u('lc'),rgb(S.line));gl.uniform3fv(B.u('lc2'),rgb(S.line2));gl.uniform3fv(B.u('g'),['c1','c2','c3','c4'].flatMap(k=>rgb(S[k])));gl.drawArrays(gl.TRIANGLES,0,3)}
 function tick(now){due=0;if(!seen)return;due=requestAnimationFrame(tick);if(last&&now-last<30)return; // 30 pictures a second is plenty at this speed
   const dt=last&&!quiet?now-last:0;last=now;clock+=Math.min(dt,200)/1000;spin+=Math.min(dt,200)/1000*2*Math.PI/(S.turn||150);phase=(phase+Math.min(dt,200)/1000/loop)%1;slow=slow*.95+dt*.05;if(slow>50&&res>1){res-=.5;slow=0}draw();cv.style.opacity=1}
 const eye=new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;last=0;if(seen&&!due)due=requestAnimationFrame(tick)});eye.observe(cv);
