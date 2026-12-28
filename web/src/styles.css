@@ -138,7 +138,7 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 /* Start */
 .start { position: relative; height: 100%; overflow: hidden auto; background: var(--sky); isolation: isolate; }
 [data-look=light] .start { --sky: linear-gradient(127deg, #bbd2ea, #e2e6ee 45%, #f6ebe2 80%, #f2ccb5); --card: rgb(255 255 255 / .46); --typing: rgb(255 255 255 / .7); --picked: #fff; --on-picked: #33343f; --sh1: rgb(43 62 90 / .24); --sh2: rgb(43 62 90 / .15); }
-[data-look=dark] .start { --sky: linear-gradient(127deg, #23345d, #243055 12.5%, #272c4c 25%, #2e2a45 37.5%, #382c41 50%, #453040 62.5%, #543841 75%, #624043 87.5%, #6d4745); --card: rgb(255 255 255 / .13); --typing: rgb(255 255 255 / .22); --picked: #b7c4edb3; --on-picked: #1c1b2b; --sh1: rgb(14 13 27 / .34); --sh2: rgb(14 13 27 / .24); }
+[data-look=dark] .start { --sky: linear-gradient(127deg, #243055, #262d4f 12.5%, #2a2b48 25%, #302a44 37.5%, #382c41 50%, #422f40 62.5%, #4d3440 75%, #57404e 87.5%, #5d516a); --card: rgb(255 255 255 / .13); --typing: rgb(255 255 255 / .22); --picked: #b7c4edb3; --on-picked: #1c1b2b; --sh1: rgb(14 13 27 / .34); --sh2: rgb(14 13 27 / .24); }
 /* Set again here, because the colors of the shadows changed. */
 .start { --shadow: 0 16px 36px var(--sh1), 0 3px 10px var(--sh2); --lift: inset 0 1px 1px var(--g2), 0 2px 8px var(--sh2); }
 .start :is(.name, .ways button, .bar, .card) { background: var(--shine), var(--card); box-shadow: var(--edge), var(--shadow); backdrop-filter: var(--glass); }
@@ -482,6 +482,7 @@ button.quiet:disabled { opacity: .5; }
 .tabs button { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 600; }
 .tabs button:hover { background: var(--ct); }
 .tabs button[aria-pressed=true] { background: var(--chosen); }
+[data-look=light] .start .tabs button[aria-pressed=true] { background: #fff; }
 .shelves { flex: 1; min-height: 0; margin-top: 14px; padding-bottom: 24px; overflow: hidden auto; scrollbar-width: none; }
 .shelves section { margin: 0 0 22px; }
 .shelves section > header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-bottom: 8px; }
