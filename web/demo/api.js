@@ -5,6 +5,8 @@ import { styleKey } from '../src/project.js';
 import library from './library.json';
 
 export { LIKE_COST, SOURCES, SPARE_COST };
+export const BACKUP = null;
+export const bringBackup = async () => ({});
 export const lockedSources = () => ({ ids: [] });
 
 const BASE = import.meta.env.BASE_URL;

@@ -10,27 +10,36 @@ function checksum(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+const MOST_BYTES = 0xffffffff;
+const MOST_FILES = 0xffff;
+
+/** Whether files of this size fit. Larger ones would need another kind of zip. */
+export const fits = (files, bytes) => files < MOST_FILES && bytes + files * 1000 < MOST_BYTES;
+
 /**
- * Packs files into one zip. They are stored as they are, since images are compressed already.
- * @param {{ name: string, bytes: Uint8Array }[]} files
- * @returns {Uint8Array[]} parts for a Blob
+ * Packs files into one zip, piece by piece, so that only one file has to be in memory.
+ * They are stored as they are, since images are compressed already.
+ * @param {Iterable<{ name: string, bytes: Uint8Array }> | AsyncIterable<{ name: string, bytes: Uint8Array }>} files
  */
-export function zip(files) {
-  const parts = [];
+export async function* zip(files) {
   const index = [];
   let at = 0;
-  for (const { name, bytes } of files) {
+  for await (const { name, bytes } of files) {
     const title = new TextEncoder().encode(name);
     // Version 20, names in UTF-8, no compression, and January 1, 1980 as the date.
     const about = [20, 0x0800, 0, 0, 0x21];
     const sizes = [checksum(bytes), bytes.length, bytes.length];
     const local = record(0x04034b50, about, sizes, [title.length, 0]);
     index.push(record(0x02014b50, [20, ...about], sizes, [title.length, 0, 0, 0, 0], [0, at]), title);
-    parts.push(local, title, bytes);
     at += local.length + title.length + bytes.length;
+    yield local;
+    yield title;
+    yield bytes;
   }
+  const count = index.length / 2;
   const length = index.reduce((n, part) => n + part.length, 0);
-  return [...parts, ...index, record(0x06054b50, [0, 0, files.length, files.length], [length, at], [0])];
+  yield* index;
+  yield record(0x06054b50, [0, 0, count, count], [length, at], [0]);
 }
 
 /** A signature, then lists that take turns: 2 byte numbers, 4 byte numbers, and so on. */

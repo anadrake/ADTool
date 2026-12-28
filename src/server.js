@@ -2,7 +2,10 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { openBackup } from './backup.js';
 import { saveKey } from './keys.js';
 import * as google from './models/google.js';
 import * as openai from './models/openai.js';
@@ -26,6 +29,7 @@ const library = openLibrary(DATA);
 const models = new Map([google, openai, ...openrouter].map((m) => [m.id, m]));
 const connectable = new Map([...models.values(), ...services].map((s) => [s.id, s]));
 const runs = openRuns(DATA, store, models);
+const backup = openBackup(DATA, { store, runs, library });
 const similar = openSimilar({ look: openLook(DATA), store, charge: runs.charge });
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
@@ -43,6 +47,7 @@ async function cached(key, search) {
 
 const MAX_SEARCH_IMAGE = 1_000_000;
 const MAX_UPLOAD = 30_000_000;
+const MAX_BACKUP = 2_000_000_000;
 
 async function readBody(req, max) {
   const chunks = [];
@@ -111,6 +116,13 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'PUT') return json(200, await store.load(id));
       await store.save(id, await readJson(req));
       return json(200, {});
+    }
+    if (url.pathname === '/api/backup') {
+      if (req.method === 'POST') return json(200, await backup.bringBack(await readBody(req, MAX_BACKUP)));
+      const file = await backup.make();
+      const day = new Date().toLocaleDateString('sv'); // 2026-12-28, in local time
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="AD Tool backup ${day}.zip"` });
+      return await pipeline(Readable.from(file), res).catch(() => res.destroy());
     }
     if (url.pathname === '/api/library') return json(200, req.method === 'POST' ? await library.add(await readJson(req)) : await library.list());
     if (area === 'api' && name === 'library' && req.method === 'DELETE') {

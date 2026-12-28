@@ -67,7 +67,9 @@ function ExportAll({ project, runs }) {
         if (!res.ok) throw new Error('An image could not be read');
         return { name: nameOf(project, runs, image), bytes: new Uint8Array(await res.arrayBuffer()) };
       }));
-      const url = URL.createObjectURL(new Blob(zip(files), { type: 'application/zip' }));
+      const parts = [];
+      for await (const part of zip(files)) parts.push(part);
+      const url = URL.createObjectURL(new Blob(parts, { type: 'application/zip' }));
       Object.assign(document.createElement('a'), { href: url, download: `${project.name} images.zip`.replaceAll('/', '-') }).click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       setState('');

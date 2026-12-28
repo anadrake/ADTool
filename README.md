@@ -39,6 +39,8 @@ Under a finished image, **Use These Inputs** puts the canvas back as it was when
 
 Images cost money on your own key. The Generate bar shows this month's spending, and the app stops at the monthly limit in Settings ($20 to start). Results are kept in `data/` even if you close the page.
 
+**Backup** in Settings saves every project, result and Library item in one zip, without your keys. Adding from a backup brings back what is missing and never replaces what is there.
+
 Museums are free to search. Pinterest, Google Images, Instagram and Behance each use one search from the SerpApi quota every time. Repeats in the same session are free. When SerpApi has no key or no searches left, Serper answers instead, for 4 credits per site. The page shows how many are left.
 
 ## Image test
@@ -53,6 +55,7 @@ Museums are free to search. Pinterest, Google Images, Instagram and Behance each
 - `src/search/`: search services.
 - `src/runs.js`: makes images, keeps their recipes and enforces the monthly limit.
 - `src/models/`: image models.
+- `src/backup.js`: one file with everything, and back.
 - `src/library.js`: what you saved for other projects, in `data/library.json`.
 
 ## Search by image

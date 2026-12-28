@@ -72,6 +72,13 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     await write(pathOf(to), done);
   }
 
+  /** Brings the results of a project back from a backup, unless there are some already. */
+  async function bringBack(projectId, saved) {
+    if ((await list(projectId)).length) return;
+    projects.set(projectId, Promise.resolve(saved));
+    await write(pathOf(projectId), saved);
+  }
+
   async function getUsage() {
     await loadUsage();
     return { spent: spent(), limit: usage.limit };
@@ -154,5 +161,5 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     }));
   }
 
-  return { list, copy, start, charge, getUsage, setLimit };
+  return { list, copy, bringBack, start, charge, getUsage, setLimit };
 }

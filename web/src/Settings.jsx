@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { connectModel, setLimit } from './api.js';
+import { BACKUP, bringBackup, connectModel, setLimit } from './api.js';
 import { Icon, useDismiss } from './ui.jsx';
 
 const STEP = 5;
@@ -40,11 +40,41 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
           )}
           {models.some((m) => m.kind === 'search') && <h3>Search</h3>}
           {list('search')}
+          {BACKUP && <Backup />}
           <small className="kept">Keys are saved only on this computer.</small>
         </section>
       )}
       <button type="button" className="round" aria-label="Settings" aria-expanded={open} onClick={() => onOpen(!open)}><Icon name="settings" size={22} /></button>
     </div>
+  );
+}
+
+const count = (n, thing) => `${n} ${thing}${n === 1 ? '' : 's'}`;
+
+/** Saves all projects, results and the Library in one file, and adds them back from one. */
+function Backup() {
+  const [state, setState] = useState({});
+  async function add(file) {
+    if (!file) return;
+    setState({ busy: true });
+    try {
+      const { projects, items, already } = await bringBackup(file);
+      const added = [projects && count(projects, 'project'), items && count(items, 'Library item')].filter(Boolean).join(' and ');
+      setState({ added: Boolean(added), text: added ? `Added ${added}.${already ? ' What was already here stayed as it was.' : ''}` : 'Everything in that backup is already here.' });
+    } catch (err) {
+      setState({ problem: err.message });
+    }
+  }
+  return (
+    <>
+      <h3>Backup</h3>
+      <div className="backup">
+        <a href={BACKUP} download title="Every project, result and Library item in one file. Your keys are not in it">Save Backup</a>
+        <label title="Adds what is missing here. Nothing is replaced">{state.busy ? 'Adding…' : 'Add from Backup'}<input type="file" accept=".zip,application/zip" disabled={state.busy} onChange={(e) => { add(e.target.files[0]); e.target.value = ''; }} /></label>
+      </div>
+      {state.text && <p role="status">{state.text}{state.added && <> <a href="/">See Projects</a></>}</p>}
+      {state.problem && <p className="problem" role="alert">{state.problem}</p>}
+    </>
   );
 }
 
