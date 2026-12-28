@@ -382,7 +382,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 
 /* Generate */
 .generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; }
-.controls { display: flex; align-items: center; gap: 2px; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
+.controls { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
 .controls .accent { height: 44px; margin-left: 8px; padding: 0 9px 0 22px; white-space: nowrap; }
 .controls .accent:disabled { padding: 0 20px; }
 .note { padding: 8px 16px; border-radius: 14px; background: var(--panel); backdrop-filter: var(--glass); box-shadow: var(--shadow); font-size: 15px; }
@@ -411,7 +411,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 section.canvas { container: canvas / inline-size; }
 .searches { container: searches / inline-size; }
 @container canvas (max-width: 640px) {
-  .generate { width: calc(100% - 24px); }
+  .generate { grid-template-columns: minmax(0, 1fr); width: calc(100% - 24px); }
   .controls { flex-wrap: wrap; align-content: flex-end; justify-content: center; row-gap: 6px; }
   .controls > .pick:first-child { flex: 1 1 90px; }
   .controls > .pick:first-child > button { max-width: 100%; }

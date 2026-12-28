@@ -280,11 +280,14 @@ export function useRegroup() {
       // From here the measurements are those of the first frame, so each part starts right where it was.
       el.animate([{ width: `${before.width}px`, height: `${before.height}px` }, { width: `${last.width}px`, height: `${last.height}px` }], timing);
       const middle = ({ left, width }) => left + width / 2;
+      const frame = el.getBoundingClientRect();
       for (const { part, left, top, width } of before.parts) {
         const at = part.getBoundingClientRect();
         if (!at.width) continue;
         const grows = part.matches('.accent');
-        const x = grows ? middle({ left, width }) - middle(at) : left - at.left;
+        // The bar never sticks out of a narrow canvas, so neither do its parts.
+        const from = Math.max(frame.left + 8, Math.min(left, frame.right - width - 8));
+        const x = grows ? middle({ left: from, width }) - middle(at) : from - at.left;
         part.animate([{ transform: `translate(${x}px, ${top - at.top}px)` }, { transform: 'none' }], timing);
         if (grows) {
           const cut = Math.max(0, (at.width - width) / 2);
