@@ -359,13 +359,14 @@ section.canvas > header .round { width: 38px; height: 38px; }
 
 /* Generate */
 .generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; }
-.controls { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
-.controls .accent { height: 44px; margin-left: 4px; padding: 0 9px 0 22px; white-space: nowrap; }
+.controls { display: flex; align-items: center; gap: 2px; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
+.controls .accent { height: 44px; margin-left: 8px; padding: 0 9px 0 22px; white-space: nowrap; }
 .controls .accent:disabled { padding: 0 20px; }
 .note { padding: 8px 16px; border-radius: 14px; background: var(--panel); backdrop-filter: var(--glass); box-shadow: var(--shadow); font-size: 15px; }
 .pick { position: relative; }
-.pick > button { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px 0 14px; border-radius: 999px; background: var(--ct); font-weight: 600; white-space: nowrap; }
-.pick > button:hover { background: var(--ct-hover); }
+.pick > button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 12px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
+/* Plain words on the bar, like the Add menu. */
+.pick > button:is(:hover, :focus-visible, [aria-expanded=true]) { background: var(--ct); }
 .pick > button span { display: grid; line-height: 1.15; text-align: left; }
 .pick > button small { color: var(--quiet); font-size: 13px; font-weight: inherit; }
 .pick > button small.close { color: var(--close); }
@@ -388,21 +389,21 @@ section.canvas { container: canvas / inline-size; }
 .searches { container: searches / inline-size; }
 @container canvas (max-width: 640px) {
   .generate { width: calc(100% - 24px); }
-  .controls { flex-wrap: wrap; justify-content: center; }
+  .controls { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
   .controls > .pick:first-child { flex: 1 1 90px; }
-  .controls > .pick:first-child > button { width: 100%; justify-content: space-between; }
+  .controls > .pick:first-child > button { max-width: 100%; }
   .controls .accent { order: 1; flex: 1 0 100%; justify-content: center; margin: 0; }
   .pick .menu:not(.wide) { right: 0; left: auto; }
   .controls > .pick:first-child { min-width: 0; }
-  .pick > button { gap: 6px; padding: 0 10px 0 12px; font-size: 15px; }
+  .pick > button { gap: 6px; padding: 0 8px 0 10px; font-size: 15px; }
   .pick > button b { overflow: hidden; text-overflow: ellipsis; }
   .pick > button span { min-width: 0; }
   .pick .menu.wide { left: 0; width: min(344px, 100cqw - 44px); }
   section.canvas > header > span:not(.problem) { display: none; }
 }
 @container canvas (max-width: 430px) {
-  .pick:not(:first-child) > button svg { display: none; }
-  .pick:not(:first-child) > button { padding: 0 12px; }
+  .pick > button { gap: 4px; padding: 0 6px 0 8px; }
+  .pick > button svg { width: 12px; }
 }
 @container canvas (max-width: 340px) { .pick > button svg { display: none; } }
 @container searches (max-width: 520px) { .left span, .tools > small:not(.left) { display: none; } }
