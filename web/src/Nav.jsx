@@ -1,4 +1,3 @@
-import { DemoTag } from './demo.jsx';
 import { useGlide } from './motion.jsx';
 import { hide, Icon } from './ui.jsx';
 
@@ -19,7 +18,6 @@ export function Nav({ tabs, current, onOpen, onClose, onHome }) {
         ))}
       </ul>
       <button type="button" className="round" aria-label="New project" title="New project" onClick={onHome}><Icon name="plus" size={16} weight={2.4} /></button>
-      <DemoTag />
     </nav>
   );
 }

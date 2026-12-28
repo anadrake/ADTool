@@ -1,5 +1,8 @@
 import { SearchError } from '../search/index.js';
 
+/** A reference as an address: the picture itself, or where the service can find it. */
+export const addressOf = ({ type, bytes, url }) => url ?? `data:${type};base64,${bytes.toString('base64')}`;
+
 /** Calls a model service and turns its failures into messages that are safe to show. */
 export async function call(service, url, { fetch, reasons = {}, ...options }) {
   let res;

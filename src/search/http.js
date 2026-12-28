@@ -10,12 +10,15 @@ export class SearchError extends Error {
 }
 
 export async function getJson(label, url, { fetch, headers, timeout = 15_000 }) {
-  let res;
-  try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
-  } catch {
+  const signal = AbortSignal.timeout(timeout);
+  const ask = () => fetch(url, { headers, signal });
+  // Museums sometimes drop a request, so a failed one gets a second try.
+  const res = await ask().catch(async () => {
+    await new Promise((done) => { setTimeout(done, signal.aborted ? 0 : 400); });
+    return ask();
+  }).catch(() => {
     throw new SearchError(`Could not reach ${label}`);
-  }
+  });
   if (!res.ok) throw new SearchError(`${label} search failed (${res.status})`);
   try {
     return await res.json();

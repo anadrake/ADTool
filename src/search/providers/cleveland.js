@@ -17,6 +17,8 @@ export async function search({ query, page }, { fetch }) {
     fields: 'id,title,creation_date,creators,images,url,share_license_status',
     limit: String(PER_PAGE),
     skip: String(skip),
+    // Answers kept from other programs lack the header a page needs to read them, so a page asks for its own.
+    ...(globalThis.document && { from: 'page' }),
   });
   const { data, info } = await getJson(label, `https://openaccess-api.clevelandart.org/api/artworks/?${params}`, { fetch });
   return {

@@ -1,7 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
 import { moveBackground } from './background.js';
-import { DemoNote } from './demo.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
 import { Presence, Thumb, useGlide } from './motion.jsx';
@@ -29,7 +28,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
 
   useEffect(() => moveBackground(canvas.current, look), [look]);
   useEffect(() => {
-    listProjects().then(setProjects, () => {});
+    listProjects().then(setProjects, (err) => setProblem(err.message));
   }, []);
 
   /** Changes the saved projects, then reads the list again. */
@@ -111,7 +110,6 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
               </form>
             )}
           </div>
-          <DemoNote onTry={(query) => onBegin({ query }, query)} />
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
           {(projects.length > 0 || saved) && (
             <section>

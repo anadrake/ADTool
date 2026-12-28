@@ -22,7 +22,9 @@ const reasons = {
   429: 'Google says a limit is reached. Check billing and the spend cap in AI Studio',
 };
 
-const headers = (key) => ({ 'x-goog-api-key': key, 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20' });
+// Google refuses the revision header from a page in a browser, where this shape of answer is the standard one by now.
+const revision = globalThis.document ? {} : { 'Api-Revision': '2026-05-20' };
+const headers = (key) => ({ 'x-goog-api-key': key, 'Content-Type': 'application/json', ...revision });
 
 /** Looks the model up, which is free, to see whether the key works. */
 export async function checkKey(key, { fetch = globalThis.fetch } = {}) {
@@ -31,7 +33,7 @@ export async function checkKey(key, { fetch = globalThis.fetch } = {}) {
 
 /**
  * Makes one image.
- * @param {{ prompt: string, references?: { type: string, bytes: Buffer }[], shape?: string, size?: string }} request
+ * @param {{ prompt: string, references?: { type: string, bytes?: Buffer, url?: string }[], shape?: string, size?: string }} request
  * @returns {Promise<{ bytes: Buffer, cost: number }>} cost in dollars, from Google's price list
  */
 export async function makeImage({ prompt, references = [], shape = '1:1', size = '1K' }, key, { fetch = globalThis.fetch } = {}) {
@@ -45,7 +47,7 @@ export async function makeImage({ prompt, references = [], shape = '1:1', size =
       store: false, // Otherwise Google keeps the pictures and prompt for up to 55 days.
       input: [
         { type: 'text', text: prompt },
-        ...references.map((r) => ({ type: 'image', mime_type: r.type, data: r.bytes.toString('base64') })),
+        ...references.map((r) => ({ type: 'image', mime_type: r.type, ...(r.url ? { uri: r.url } : { data: r.bytes.toString('base64') }) })),
       ],
       response_format: { type: 'image', aspect_ratio: shape, image_size: size },
     }),

@@ -1,5 +1,5 @@
 import { SearchError } from '../search/index.js';
-import { call } from './http.js';
+import { addressOf, call } from './http.js';
 
 const API = 'https://openrouter.ai/api/v1';
 
@@ -29,7 +29,7 @@ const model = ({ id, label, name, maxReferences, prices, reference = 0 }) => {
     envName: 'OPENROUTER_API_KEY',
     keyPage: { name: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
     async makeImage({ prompt, references = [], shape = '1:1', size = '1K' }, key, { fetch = globalThis.fetch } = {}) {
-      const images = references.map((r) => ({ type: 'image_url', image_url: { url: `data:${r.type};base64,${r.bytes.toString('base64')}` } }));
+      const images = references.map((r) => ({ type: 'image_url', image_url: { url: addressOf(r) } }));
       const body = await call('OpenRouter', `${API}/images`, {
         fetch,
         reasons,

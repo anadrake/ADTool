@@ -14,6 +14,7 @@ const MUSEUM_LIMITS = { copy: 0.75, least: 0.75 };
 /**
  * "More Like This": describes an image's style in words, searches for those words, and sorts what comes back
  * by how close it looks. The web and the museums are asked separately, because museums are much slower.
+ * Without `look` nothing is compared, and the answers to the different search words are mixed instead.
  */
 export function openSimilar({ look, store, charge, env = process.env, fetch = globalThis.fetch }) {
   const deps = { env, fetch };
@@ -34,14 +35,15 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
     if (!copies.length) throw new SearchError('That image could not be read, so there is nothing to compare with');
     const [style, known] = await Promise.all([
       once(['words', idOf(image), match, words], () => charge(() => styleWords(copies, match, words, deps))),
-      Promise.all(copies.map(look)),
+      look ? Promise.all(copies.map(look)) : [],
     ]);
-    return { style, known, target: middle(known) };
+    return { style, known, target: look && middle(known) };
   });
 
   // One batch at a time, so the first to arrive isn't slowed down by the next.
   let queue = Promise.resolve();
   async function sort(images, { target, known }, limits, patience) {
+    if (!look) return images;
     const files = new Map();
     await each(images, 24, async (image) => {
       const file = await loadReference({ thumbUrl: image.thumbUrl, imageUrl: image.thumbUrl }, store, { fetch, smallFirst: true, patience });
@@ -75,7 +77,7 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
       const found = await Promise.allSettled(plan(style.web, sites, page).map((job) => findImages(job, deps)));
       const ok = found.filter((f) => f.status === 'fulfilled').map((f) => f.value);
       if (!ok.length) throw found[0]?.reason ?? new SearchError('Google could not describe that image');
-      const images = unique(ok.flat());
+      const images = unique(mix(ok));
       return { results: await sort(images, near), hasMore: images.length >= 20 };
     });
     return { results, hasMore, credits: await creditsLeft(deps) };
@@ -101,7 +103,7 @@ export function openSimilar({ look, store, charge, env = process.env, fetch = gl
       const found = await Promise.allSettled(style.museum.map((query) => searchImages({ query, provider: 'museums', page }, deps)));
       const ok = found.filter((f) => f.status === 'fulfilled').map((f) => f.value);
       if (!ok.length) throw found[0]?.reason ?? new SearchError('Google could not describe that image');
-      const images = unique(ok.flatMap((r) => r.results.slice(0, PER_TERM)));
+      const images = unique(mix(ok.map((r) => r.results.slice(0, PER_TERM))));
       return { results: (await sort(images, near, MUSEUM_LIMITS, 6_000)).slice(0, SHOW), hasMore: ok.some((r) => r.hasMore) };
     });
   }
@@ -135,6 +137,8 @@ function middle(looks) {
   });
 }
 
+/** Takes turns: the first of every list, then the second of every list, and so on. */
+const mix = (lists) => Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l.slice(i, i + 1))).flat();
 const unique = (images) => [...new Map(images.map((i) => [i.id, i])).values()];
 
 async function each(list, atOnce, work) {

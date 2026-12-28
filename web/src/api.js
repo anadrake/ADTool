@@ -1,11 +1,5 @@
+import { ask } from './ask.js';
 import { WEB_SEARCH } from './edition.js';
-
-async function ask(url, options) {
-  const res = await fetch(url, options);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(body.error ?? 'Something went wrong'), { status: res.status });
-  return body;
-}
 
 const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -15,7 +9,7 @@ export const saveProject = (project) => ask(`/api/projects/${project.id}`, json(
 export const copyProject = (id) => ask(`/api/projects/${id}`, json('POST', { action: 'copy' }));
 export const deleteProject = (id) => ask(`/api/projects/${id}`, { method: 'DELETE' });
 export const restoreProject = (id) => ask(`/api/projects/${id}`, json('POST', { action: 'restore' }));
-/** Where the backup file downloads from. The demo has none. */
+/** Where the backup file downloads from. */
 export const BACKUP = '/api/backup';
 export const bringBackup = (file) => ask(BACKUP, { method: 'POST', body: file });
 export const listLibrary = () => ask('/api/library');

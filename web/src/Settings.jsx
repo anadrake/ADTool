@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BACKUP, bringBackup, connectModel, setLimit } from './api.js';
+import { KEPT, saveBackup } from './ask.js';
 import { Presence, Thumb } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
@@ -42,8 +43,8 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
           )}
           {models.some((m) => m.kind === 'search') && <h3>Search</h3>}
           {list('search')}
-          {BACKUP && <Backup />}
-          <small className="kept">Keys are saved only on this computer.</small>
+          <Backup />
+          <small className="kept">{KEPT}</small>
         </section>
       </Presence>
       <button type="button" className="round" aria-label="Settings" aria-expanded={open} onClick={() => onOpen(!open)}><Icon name="settings" size={22} /></button>
@@ -71,10 +72,10 @@ function Backup() {
     <>
       <h3>Backup</h3>
       <div className="backup">
-        <a href={BACKUP} download title="Every project, result and Library item in one file. Your keys are not in it">Save Backup</a>
+        <a href={BACKUP} download onClick={saveBackup} title="Every project, result and Library item in one file. Your keys are not in it">Save Backup</a>
         <label title="Adds what is missing here. Nothing is replaced">{state.busy ? 'Adding…' : 'Add from Backup'}<input type="file" accept=".zip,application/zip" disabled={state.busy} onChange={(e) => { add(e.target.files[0]); e.target.value = ''; }} /></label>
       </div>
-      {state.text && <p role="status">{state.text}{state.added && <> <a href="/">See Projects</a></>}</p>}
+      {state.text && <p role="status">{state.text}{state.added && <> <a href={import.meta.env.BASE_URL}>See Projects</a></>}</p>}
       {state.problem && <p className="problem" role="alert">{state.problem}</p>}
     </>
   );

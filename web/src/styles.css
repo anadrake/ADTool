@@ -700,22 +700,22 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 /* The start screen comes in piece by piece the first time. Opening the word in the title lets it sink away from the bottom up, while the other words drop out of it. */
 .start h1 { position: relative; z-index: 9; }
 
-.ways button, .rest > .demo-note { --turn: 2; }
+.ways button { --turn: 2; }
 .ways button:nth-child(2) { --turn: 2.5; }
 .ways button:nth-child(3) { --turn: 3; }
 .ways button:nth-child(4) { --turn: 3.5; }
-.rest > .bar, .rest > .demo-note { --turn: 4; }
+.rest > .bar { --turn: 4; }
 .rest section > header, .rest .library { --turn: 5; }
 .rest .card { --turn: 5.5; }
 .ways button { transition: opacity .4s calc(var(--turn) * 34ms), transform .62s var(--smooth) calc(var(--turn) * 34ms), visibility 0s, background-color .2s, color .2s, translate .2s var(--ease); }
 .ways button:hover { translate: 0 -3px; }
 .rest .card { transition: opacity .4s calc(var(--turn) * 34ms), transform .62s var(--smooth) calc(var(--turn) * 34ms), visibility 0s, translate .2s var(--ease); }
-.rest > :is(.bar, .demo-note), .rest section > header, .rest .library { transition: opacity .4s calc(var(--turn) * 34ms), transform .62s var(--smooth) calc(var(--turn) * 34ms), visibility 0s, background-color .16s; }
-.rest[inert] :is(.ways button, .bar, .demo-note, section > header, .library, .card) { opacity: 0; visibility: hidden; transform: translateY(26px) scale(.97); transition: opacity .22s calc((5.5 - var(--turn)) * 22ms), transform .42s var(--quick) calc((5.5 - var(--turn)) * 22ms), visibility 0s .4s; }
+.rest > .bar, .rest section > header, .rest .library { transition: opacity .4s calc(var(--turn) * 34ms), transform .62s var(--smooth) calc(var(--turn) * 34ms), visibility 0s, background-color .16s; }
+.rest[inert] :is(.ways button, .bar, section > header, .library, .card) { opacity: 0; visibility: hidden; transform: translateY(26px) scale(.97); transition: opacity .22s calc((5.5 - var(--turn)) * 22ms), transform .42s var(--quick) calc((5.5 - var(--turn)) * 22ms), visibility 0s .4s; }
 .start.first h1 { transition: opacity .5s, transform .8s var(--smooth); }
 @starting-style {
   .start.first h1 { opacity: 0; transform: translateY(18px); }
-  .start.first .rest :is(.ways button, .bar, .demo-note, section > header, .card) { opacity: 0; transform: translateY(30px) scale(.97); }
+  .start.first .rest :is(.ways button, .bar, section > header, .card) { opacity: 0; transform: translateY(30px) scale(.97); }
 }
 .others > span { transition: opacity .4s, translate .62s var(--smooth), filter .4s, visibility 0s; --turn: 1; opacity: 0; visibility: hidden; translate: 0 -46px; filter: blur(8px); transition-duration: .2s, .4s, .2s, 0s; transition-delay: 0s, 0s, 0s, .4s; }
 .others > :nth-child(2) { --turn: 2; translate: 0 -92px; }

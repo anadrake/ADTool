@@ -1,7 +1,0 @@
-.demo-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 900px; margin: 18px auto 0; font-size: 15px; }
-.demo-note p { width: 100%; text-align: center; }
-.demo-note button { height: 34px; padding: 0 14px; border-radius: 999px; background: var(--card); font-size: 14px; font-weight: 600; box-shadow: var(--lift); }
-.demo-note button:hover { background: var(--ct-hover); }
-.demo-note ~ section { margin-top: 44px; }
-.demo-tag { flex: none; margin-left: auto; padding-left: 8px; color: var(--quiet); font-size: 14px; white-space: nowrap; }
-@media (max-width: 760px) { .demo-tag { display: none; } }

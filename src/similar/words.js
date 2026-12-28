@@ -30,7 +30,7 @@ async function ask(text, images, schema, { env, fetch }) {
     method: 'POST',
     headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ parts: [{ text }, ...images.map(({ type, bytes }) => ({ inlineData: { mimeType: type, data: bytes.toString('base64') } }))] }],
+      contents: [{ parts: [{ text }, ...images.map(({ type, bytes, url }) => (url ? { fileData: { mimeType: type, fileUri: url } } : { inlineData: { mimeType: type, data: bytes.toString('base64') } }))] }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: schema, required: Object.keys(schema) } },
     }),
   });

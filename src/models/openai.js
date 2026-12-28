@@ -1,5 +1,5 @@
 import { SearchError } from '../search/index.js';
-import { call } from './http.js';
+import { addressOf, call } from './http.js';
 
 const API = 'https://api.openai.com/v1';
 // Sunburst is the version OpenAI recommends for detail and precise edits. Flare is the faster one.
@@ -39,11 +39,11 @@ export async function checkKey(key, { fetch = globalThis.fetch } = {}) {
 
 /**
  * Makes one image.
- * @param {{ prompt: string, references?: { type: string, bytes: Buffer }[], shape?: string, size?: string }} request
+ * @param {{ prompt: string, references?: { type: string, bytes?: Buffer, url?: string }[], shape?: string, size?: string }} request
  * @returns {Promise<{ bytes: Buffer, cost: number }>} cost in dollars, worked out from the tokens OpenAI reports
  */
 export async function makeImage({ prompt, references = [], shape = '1:1', size = '1K' }, key, { fetch = globalThis.fetch } = {}) {
-  const images = references.map((r) => ({ image_url: `data:${r.type};base64,${r.bytes.toString('base64')}` }));
+  const images = references.map((r) => ({ image_url: addressOf(r) }));
   const body = await call('OpenAI', `${API}/images/${images.length ? 'edits' : 'generations'}`, {
     fetch,
     reasons,

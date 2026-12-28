@@ -6,8 +6,10 @@ const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
  * Loads a canvas image so a model can see it: the large copy if it is small enough, or else the thumbnail.
  * Returns null when neither can be read.
  * Comparing images only takes the small copy, so that asks for it first.
+ * In a browser, some museums let the page show their pictures but not read them. Those come back as `url`
+ * instead of `bytes`, and the model's service opens the address itself.
  */
-export async function loadReference(image, store, { fetch = globalThis.fetch, accept = Object.values(MIME), maxBytes = 4_000_000, smallFirst = false, patience = 20_000 } = {}) {
+export async function loadReference(image, store, { fetch = globalThis.fetch, accept = Object.values(MIME), maxBytes = 4_000_000, smallFirst = false, patience = 20_000, byAddress = Boolean(globalThis.document) } = {}) {
   const copies = [...new Set([image.imageUrl, image.thumbUrl])];
   for (const url of smallFirst ? copies.reverse() : copies) {
     try {
@@ -18,7 +20,7 @@ export async function loadReference(image, store, { fetch = globalThis.fetch, ac
       // Try the next copy.
     }
   }
-  return null;
+  return byAddress && /^https:/.test(image.thumbUrl) ? { type: MIME.jpg, url: image.thumbUrl } : null;
 }
 
 async function download(url, fetch, maxBytes, patience) {

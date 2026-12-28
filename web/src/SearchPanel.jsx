@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from './api.js';
+import { LIKE_WAIT } from './ask.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
@@ -102,7 +103,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
           ))}
         </div>
         <p className="status" role="status">
-          {status.busy ? (search.like ? 'Looking for images like yours. The first time takes a minute or two…' : 'Searching…') : status.error ?? (done && !images.length ? 'No images found. Try other words.' : '')}
+          {status.busy ? (search.like ? LIKE_WAIT : 'Searching…') : status.error ?? (done && !images.length ? 'No images found. Try other words.' : '')}
           {!status.busy && search.missing.length > 0 && ` Not answering right now: ${search.missing.join(', ')}.`}
         </p>
         {!status.busy && !status.museums && !edited && done && search.more.length > 0 && (

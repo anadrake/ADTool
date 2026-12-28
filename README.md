@@ -1,12 +1,24 @@
 # AD Tool
 
-Find references, collect them on a canvas and make images from them. Runs in the browser on your own computer.
+Find references, collect them on a canvas and make images from them. Use it online, or run it on your own computer.
 
-**[Try the demo](https://anadrake.github.io/ADTool/)** in your browser. Its searches and results were saved ahead of time.
+**[Open it online](https://anadrake.github.io/ADTool/)**. It searches the museums live. To make images, add your own key in Settings. There is no server: keys, projects and pictures are kept only in your browser, and each key goes only to the service it belongs to.
 
 This version searches museums only, and shows works that are marked public domain or CC0. Pinterest, Google Images, Instagram and Behance are greyed out. You can add images from your own computer, and you make images with your own key.
 
-## Set it up
+## Online or on your computer
+
+Both are the same app. Online, a few things work differently because everything happens in the page:
+
+- Clearing your browser's data also clears your projects and keys. Save a backup in Settings now and then.
+- Images are only finished while the page is open, and it works in one tab at a time.
+- The Smithsonian isn't available, because it doesn't accept keys from a page.
+- More Like This shows what the museums return without sorting it by look.
+- Some museums let a page show their pictures but not read them. For those, the image model gets the picture's web address instead.
+
+Anyone who can use your browser profile can use the keys you save there, so don't add them on a shared computer. A key with a spending limit is safest.
+
+## Set it up on your computer
 
 Needs [Node](https://nodejs.org) 22 or newer.
 
@@ -50,8 +62,9 @@ Images cost money on your own key. The Generate bar shows this month's spending,
 ## Where things are
 
 - `web/`: the app's pages. `web/src/project.js` holds every change to a project.
-- `web/demo/`: stands in for the server in the demo. `npm run demo` builds it into `dist-demo/`.
+- `web/demo/`: what the online version needs instead of a server. `ask.js` runs the app's own code in the page, and `node.js` stands in for the parts of Node it uses. `npm run demo` builds it into `dist-demo/`.
 - `src/server.js`: the small local server. Keys stay here and never reach the page.
+- `src/app.js`: answers everything the page asks for, on the server and online.
 - `src/search/`: search services.
 - `src/runs.js`: makes images, keeps their recipes and enforces the monthly limit.
 - `src/models/`: image models.
@@ -80,4 +93,4 @@ The app only calls `searchImages()` in `src/search/index.js` and only sees one r
 
 ## Fonts and images
 
-Gloock and Familjen Grotesk are used under the SIL Open Font License (`web/src/familjen-LICENSE.txt`). The museum images in the demo are in the public domain or CC0, and its results were made with Nano Banana.
+Gloock and Familjen Grotesk are used under the SIL Open Font License (`web/src/familjen-LICENSE.txt`). The museum images in the sample projects are in the public domain or CC0, and the sample results were made with Nano Banana.

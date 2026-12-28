@@ -11,7 +11,7 @@ import { Workspace } from './Workspace.jsx';
 const TABS = 'adtool-tabs';
 const LOOK = 'adtool-look';
 const DARK = matchMedia('(prefers-color-scheme: dark)');
-const BASE = import.meta.env.BASE_URL; // '/', except in the demo
+const BASE = import.meta.env.BASE_URL; // '/', except in the online version
 const idFromAddress = () => location.pathname.slice(BASE.length - 1).match(/^\/p\/([\w-]+)$/)?.[1];
 
 export function App() {
