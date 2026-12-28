@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, givesStyle, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, UNNAMED } from './project.js';
+import { bringBack, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { alreadyShown } from './ui.jsx';
@@ -26,7 +26,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     ]);
     return initial;
   });
-  const [open, setOpen] = useState(() => (isBlank(initial) ? BLANK : START));
+  const [open, setOpen] = useState(() => (isEmptySearch(searchOf(initial)) ? BLANK : START));
   const [left, setLeft] = useState(null);
   const [credits, setCredits] = useState(null);
   const [status, setStatus] = useState({}); // search id: { busy }, { museums } while only those are awaited, or { error }
@@ -214,8 +214,9 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     if (next[panel]) last.current = panel;
     setOpen(next);
   };
+  const rail = open.search || !isEmptySearch(search); // whether the search shows, open or folded
   const panels = {
-    made, open, last: last.current,
+    made, open, rail, last: last.current,
     toggle: (panel) => {
       if (panel === 'search') setShelf(false);
       show(panel, togglePanel(open, panel, last.current));
@@ -251,10 +252,10 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   };
 
   const shown = preview?.images[preview.index];
-  const moving = useMoving(`${made} ${Object.values(open)}`);
+  const moving = useMoving(`${made} ${rail} ${Object.values(open)}`);
   return (
     <div
-      className={`workspace ${made ? 'made' : ''} ${Object.keys(open).filter((panel) => open[panel]).map((panel) => `with-${panel}`).join(' ')}`}
+      className={`workspace ${made ? 'made' : ''} ${rail ? '' : 'no-rail'} ${Object.keys(open).filter((panel) => open[panel]).map((panel) => `with-${panel}`).join(' ')}`}
       data-moving={moving ? '' : undefined} style={{ '--search': widths.search && `${widths.search}vw`, '--output': widths.output && `${widths.output}vw` }}
     >
       <SearchPanel
@@ -267,7 +268,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       />
       <div className="pane is-canvas">
         <Canvas
-          project={project} layout={`${open.search} ${open.output} ${made}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} folded={!open.canvas} onMoreLike={findLikeGroup} onLibrary={openLibrary}
+          project={project} layout={`${open.search} ${open.output} ${made} ${rail}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} folded={!open.canvas} onMoreLike={findLikeGroup} onLibrary={openLibrary}
           onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         >
           <GenerateBar

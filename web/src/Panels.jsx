@@ -48,7 +48,7 @@ export function Border({ side, onResize, panels }) {
   /** The share of the window that gives this panel `room`, with enough left for the canvas and the folded panel. */
   function shares(workspace, room) {
     const { width } = workspace.getBoundingClientRect();
-    const strip = side === 'output' || panels.made ? 96 : 0;
+    const strip = (side === 'output' ? panels.rail : panels.made) ? 96 : 0;
     const mine = Math.max(LEAST[side], Math.min(width - LEAST.canvas - strip, room));
     return { [side]: (mine / width) * 100 };
   }

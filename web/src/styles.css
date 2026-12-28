@@ -210,12 +210,13 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 /* The two sides keep their width and the canvas takes the rest. When there isn't enough room, the sides give way. */
 @property --s { syntax: '<length>'; inherits: false; initial-value: 96px; }
 @property --o { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.workspace { --strip: 0px; --s-open: max(280px, min(var(--search, 47vw), 100vw - 320px - var(--strip))); --o-open: max(300px, min(var(--output, 44.4vw), 100vw - 416px)); position: relative; display: grid; height: 100%; grid-template-columns: var(--s) minmax(0, 1fr) var(--o); }
+.workspace { --rail: 96px; --strip: 0px; --s-open: max(280px, min(var(--search, 47vw), 100vw - 320px - var(--strip))); --o-open: max(300px, min(var(--output, 44.4vw), 100vw - 320px - var(--rail))); position: relative; display: grid; height: 100%; grid-template-columns: var(--s) minmax(0, 1fr) var(--o); }
 .workspace.made { --strip: 96px; }
 .workspace.with-search:not(.with-canvas, .with-output) { --s-open: calc(100vw - 96px - var(--strip)); }
-.workspace.with-output:not(.with-canvas, .with-search) { --o-open: calc(100vw - 192px); }
+.workspace.with-output:not(.with-canvas, .with-search) { --o-open: calc(100vw - 96px - var(--rail)); }
 .workspace.with-search.with-output { --s-open: max(280px, min(var(--search, 47vw), 100vw - 396px)); --o-open: calc(100vw - 96px - var(--s-open)); }
-.workspace { --s: 96px; --o: var(--strip); }
+.workspace.no-rail { --rail: 0px; }
+.workspace { --s: var(--rail); --o: var(--strip); }
 .workspace.with-search { --s: var(--s-open); }
 .workspace.with-output.made { --o: var(--o-open); }
 /* Folding and opening. What is in a panel already has its new width, so only the edges move. */
@@ -224,6 +225,9 @@ body.resizing .workspace { transition: none; }
 .workspace > * { grid-row: 1; }
 .pane { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; overflow: clip; }
 .pane.is-search { grid-column: 1; background: var(--side); box-shadow: var(--side-shadow); backdrop-filter: var(--glass); }
+/* The panel, and its shadow with it, leaves with the last of the search. */
+.pane.is-search { transition: box-shadow .4s, visibility 0s; }
+.no-rail > .is-search { box-shadow: none; visibility: hidden; transition: box-shadow .4s, visibility 0s .6s; }
 .pane.is-canvas { grid-column: 2; }
 .pane.is-output { grid-column: 3; background: var(--sheet); box-shadow: var(--side-shadow); backdrop-filter: var(--glass); }
 .pane > * { grid-area: 1 / 1; min-width: 0; min-height: 0; transition: opacity .3s .08s, visibility 0s; }
@@ -292,6 +296,8 @@ body.resizing .workspace { transition: none; }
 .searches:has(.summary) .feed { padding-bottom: 190px; }
 .folded { width: 80px; font-size: 14px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .folded span { display: grid; grid-template: repeat(2, 31px) / repeat(2, 31px); gap: 3px; width: 65px; height: 65px; margin: 0 auto 8px; border-radius: 10px; overflow: hidden; background: var(--ct); }
+.rail .remove { flex: none; width: 32px; height: 32px; opacity: 0; transition: opacity .16s, var(--inking); }
+.rail:is(:hover, :focus-within) .remove { opacity: 1; }
 .folded img { width: 100%; height: 100%; object-fit: cover; }
 .summary { position: absolute; bottom: 18px; left: 50%; z-index: 4; translate: -50%; display: flex; align-items: center; gap: 28px; max-width: calc(100% - 200px); padding: 10px 16px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
 .summary > div { flex: 0 1 auto; min-width: 0; overflow: hidden; }
@@ -818,7 +824,7 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 :is(.card, .small, .shelf button, .ready button, .box .open, .folded) img { transition: filter .4s, opacity .16s; }
 :is(.tile, .card, .small, .shelf button, .ready button, .box .open, .folded):hover img { filter: brightness(1.06); }
 
-@media (hover: none) { .border span, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box .like, .box li .remove { opacity: 1; } }
+@media (hover: none) { .border span, .rail .remove, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box .like, .box li .remove { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
   .toast.gone { animation: fade-away 0s 25s forwards !important; }

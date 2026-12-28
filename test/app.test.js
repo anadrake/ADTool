@@ -12,7 +12,7 @@ import { loadReference } from '../src/references.js';
 import { openRuns } from '../src/runs.js';
 import { SearchError } from '../src/search/index.js';
 import { fillPanel, MAKING, START, togglePanel } from '../web/src/panels.js';
-import { addOwnImages, addPalette, addPrompt, dropImage, editBox, fillSearch, inUse, isAdded, isBlank, isPalette, mixIn, newProject, placeBox, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, toggleUse, upgrade, usesOf, useWords, visible } from '../web/src/project.js';
+import { addOwnImages, addPalette, addPrompt, dropImage, editBox, fillSearch, inUse, isAdded, isBlank, isEmptySearch, isPalette, mixIn, newProject, placeBox, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, toggleUse, upgrade, usesOf, useWords, visible } from '../web/src/project.js';
 
 const folder = () => mkdtemp(join(tmpdir(), 'adtool-'));
 const pic = (id) => ({ id, title: id, thumbUrl: `https://t/${id}`, imageUrl: `https://o/${id}` });
@@ -405,6 +405,9 @@ test('a project is blank until it has a search or something on the canvas', () =
   assert.equal(isBlank(p), true);
   assert.equal(isBlank(startSearch(p, { query: 'poster' })), false);
   assert.equal(isBlank(addPrompt(p, '')), false);
+  // Folded, a search with nothing in it isn't shown, whatever is on the canvas.
+  assert.equal(isEmptySearch(searchOf(addPrompt(p, ''))), true);
+  assert.equal(isEmptySearch(searchOf(startSearch(p, { query: 'poster' }))), false);
 });
 
 test('late images are mixed in below the first rows', () => {

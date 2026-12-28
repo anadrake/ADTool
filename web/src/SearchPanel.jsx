@@ -10,7 +10,7 @@ import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isPal
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
-  const { project, panels, shelf } = props;
+  const { project, panels, shelf, change } = props;
   const folded = !panels.open.search;
   return (
     <div className="pane is-search">
@@ -23,7 +23,7 @@ export function SearchPanel(props) {
         <Presence when={Boolean(shelf)}>{shelf}</Presence>
         <Presence when={isAlone(panels.open, 'search') && inUse(project).length > 0}><Summary project={project} onStart={() => panels.toggle('canvas')} /></Presence>
       </section>
-      <Rail search={searchOf(project)} panels={panels} inert={!folded} />
+      <Rail search={searchOf(project)} panels={panels} inert={!folded || !panels.rail} onClear={() => change((p) => startSearch(p))} />
     </div>
   );
 }
@@ -169,18 +169,25 @@ const names = (sources) => new Intl.ListFormat('en').format(sources.map((s) => s
 
 const capital = (s) => s && s[0].toUpperCase() + s.slice(1);
 
-/** The search, folded beside a full width canvas. */
-function Rail({ search, panels, inert }) {
+/** The search, folded beside a full width canvas. Clearing it puts the whole panel away, until Search in the Add menu brings it back. */
+function Rail({ search: now, panels, inert, onClear }) {
+  // What was cleared still shows while the panel moves out.
+  const last = useRef(now);
+  if (panels.rail) last.current = now;
+  const search = last.current;
   const pictures = visible(search).slice(0, 4);
   return (
     <nav className="strip-pane rail" aria-label="Search, folded" inert={inert}>
       <PanelButton panel="search" open={false} panels={panels} />
       <b>Search</b>
       {(pictures.length > 0 || nameOf(search)) && (
-        <button type="button" className="folded" onClick={() => panels.toggle('search')}>
-          <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>
-          {capital(nameOf(search)) || 'Like your image'}
-        </button>
+        <>
+          <button type="button" className="folded" onClick={() => panels.toggle('search')}>
+            <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>
+            {capital(nameOf(search)) || 'Like your image'}
+          </button>
+          <RemoveButton label="Clear this search" size={13} onClick={onClear} />
+        </>
       )}
     </nav>
   );

@@ -65,6 +65,9 @@ export function searchLikeGroup(p, box) {
 export const searchByImage = (p, image, match) => startSearch(p, { like: image, match, sources: DEFAULT_SOURCES });
 
 /** Nothing on the canvas, and no search yet. */
+/** Nothing was typed, given or found. Folded, such a search isn't shown at all. */
+export const isEmptySearch = (s) => !s.query.trim() && !s.like && !hasRun(s);
+
 export function isBlank(p) {
   const { query, like } = searchOf(p);
   return !p.boxes.length && !query && !like;
