@@ -106,14 +106,14 @@ export const hasRun = (s) => Boolean(s.hasRun || s.ran);
 export const nameOf = (s) => (s.like && (s.ran || s.likeOf) ? `more ${s.ran || s.likeOf}` : s.ran || '');
 export const visible = (s) => s.results.filter((i) => !s.gone.includes(i.id));
 
-/** What an image or a group can be a reference for, with the words for the image model about one picture and about several. */
+/** What an image or a group can be a reference for, with the words for the image model about one picture and about several, and for leaving it out (`rest`). */
 export const USES = [
-  { id: 'style', label: 'Style', one: 'copy how it is made: medium, line, texture and mood', many: 'copy how they are made: medium, line, texture and mood' },
-  { id: 'color', label: 'Color', one: 'use its colors', many: 'use their colors' },
-  { id: 'composition', label: 'Composition', one: 'follow its layout and framing', many: 'follow their layout and framing' },
-  { id: 'subject', label: 'Subject', one: 'show what is in it', many: 'show what is in them' },
-  { id: 'lighting', label: 'Lighting', one: 'light the picture like it', many: 'light the picture like them' },
-  { id: 'lettering', label: 'Lettering', one: 'draw letters like it', many: 'draw letters like them' },
+  { id: 'style', label: 'Style', rest: 'medium and texture', one: 'copy how it is made: medium, line, texture and mood', many: 'copy how they are made: medium, line, texture and mood' },
+  { id: 'color', label: 'Color', rest: 'colors', one: 'use its colors', many: 'use their colors' },
+  { id: 'composition', label: 'Composition', rest: 'layout', one: 'follow its layout and framing', many: 'follow their layout and framing' },
+  { id: 'subject', label: 'Subject', rest: 'subject or objects', one: 'show what is in it', many: 'show what is in them' },
+  { id: 'lighting', label: 'Lighting', rest: 'lighting', one: 'light the picture like it', many: 'light the picture like them' },
+  { id: 'lettering', label: 'Lettering', rest: 'lettering', one: 'draw letters like it', many: 'draw letters like them' },
 ];
 /** Empty until something is chosen. Then the image or group is used in a general way. */
 export const usesOf = (box) => box.use ?? [];
@@ -124,6 +124,7 @@ export const toggleUse = (p, id, use) => editBox(p, id, (b) => ({ use: usesOf(b)
 /** Tells if the look of a group is used as a whole. */
 export const givesStyle = (box) => isGroup(box) && (!usesOf(box).length || usesOf(box).includes('style'));
 
+const either = (words) => new Intl.ListFormat('en', { type: 'disjunction' }).format(words);
 const listed = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]);
 
 /** The choices as words for a button, such as "Color and composition". Empty when there are none. */
@@ -301,8 +302,10 @@ export function recipeOf(p, most) {
     const shared = uses.includes('style') && styleOf(box);
     if (shared) words[0] += ` (${shared})`;
     const name = styles.length > 1 && givesStyle(box) ? ` (style ${styles.findIndex((x) => x.box === box) + 1})` : '';
+    // Named one by one. "Ignore the rest" let the colors and medium of a picture used for its subject through.
+    const rest = USES.filter((u) => !uses.includes(u.id)).map((u) => u.rest);
     const common = !one && uses.some((id) => id !== 'subject') ? ' Follow what they have in common, not any one of them.' : '';
-    guide.push(`${which}${name}: ${listed(words)}.${common} Ignore the rest of ${one ? 'this picture' : 'these pictures'}.`);
+    guide.push(`${which}${name}: ${listed(words)}.${common}${rest.length ? ` Take nothing else from ${one ? 'this picture' : 'these pictures'}: not the ${either(rest)}.` : ''}`);
   }
   if (styles.length > 1) guide.push(`Blend these ${styles.length} styles into one new look, with a clear part of each in it.`);
   if (singles.length) {

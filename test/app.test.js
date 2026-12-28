@@ -327,14 +327,14 @@ test('choosing what an image is used for is optional, and stays with it between 
   p = editBox(p, id, { style: { of: styleKey(p.boxes[0]), text: 'gold on black' } });
   const general = recipeOf(p, 14).prompt;
   assert.equal(useWords(p.boxes[0]), '');
-  assert.doesNotMatch(general, /Ignore the rest/);
+  assert.doesNotMatch(general, /Take nothing else/);
 
   p = toggleUse(p, id, 'style');
-  assert.match(recipeOf(p, 14).prompt, /Images 1 to 2: copy how they are made: .* \(gold on black\)\. .*Ignore the rest of these pictures\.$/);
+  assert.match(recipeOf(p, 14).prompt, /Images 1 to 2: copy how they are made: .* \(gold on black\)\. .*Take nothing else from these pictures: not the colors, layout, subject or objects, lighting, or lettering\.$/);
   p = toggleUse(toggleUse(p, id, 'composition'), id, 'color');
   assert.equal(useWords(p.boxes[0]), 'Style, color and composition');
   p = toggleUse(p, id, 'style');
-  assert.equal(recipeOf(p, 14).prompt, 'Make a new image inspired by the references.\n\nImages 1 to 2: use their colors and follow their layout and framing. Follow what they have in common, not any one of them. Ignore the rest of these pictures.');
+  assert.equal(recipeOf(p, 14).prompt, 'Make a new image inspired by the references.\n\nImages 1 to 2: use their colors and follow their layout and framing. Follow what they have in common, not any one of them. Take nothing else from these pictures: not the medium and texture, subject or objects, lighting, or lettering.');
 
   p = putImage(p, pic('b'), { at: { x: 900, y: 0 } });
   assert.deepEqual(p.boxes.map(useWords), ['Color and composition', 'Color and composition']);
@@ -356,7 +356,7 @@ test('a group with choices and one without can be used together', () => {
   p = addOwnImages(addOwnImages(p, [pic('b')], { to: one }), [pic('d')], { to: two });
   p = toggleUse(toggleUse(p, two, 'color'), three, 'subject');
   const { prompt } = recipeOf(p, 14);
-  assert.match(prompt, /Images 1 to 2 together show the style\. [^]*\nImages 3 to 4: use their colors\. [^]*\nImage 5: show what is in it\. Ignore the rest of this picture\.$/);
+  assert.match(prompt, /Images 1 to 2 together show the style\. [^]*\nImages 3 to 4: use their colors\. [^]*\nImage 5: show what is in it\. Take nothing else from this picture: not the medium and texture, colors, layout, lighting, or lettering\.$/);
   assert.doesNotMatch(prompt, /Blend/);
   assert.match(recipeOf(toggleUse(p, two, 'style'), 14).prompt, /show style 1\. [^]*Images 3 to 4 \(style 2\): copy [^]*Blend these 2 styles/);
 });
