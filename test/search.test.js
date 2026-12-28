@@ -75,6 +75,16 @@ const museumSites = {
       { attributes: { id: 'commonwealth:2', title_info_primary_tsi: 'No image' } },
     ],
   }),
+  'www.loc.gov': () => ({ search: { hits: 4 }, results: [
+    { pk: '1', title: 'Print /', created_published_date: '[1898]', collection: ['pos'], image: { full: 'https://i/1r.jpg' }, links: { item: 'https://m/1' } },
+    { pk: '2', title: 'Too new', created_published_date: 'between 1920 and 1975', collection: ['pos'], image: { full: 'https://i/2r.jpg' }, links: { item: 'https://m/2' } },
+    { pk: '3', title: 'No date', collection: ['pga'], image: { full: 'https://i/3r.jpg' }, links: { item: 'https://m/3' } },
+    { pk: '4', title: 'Small picture only', created_published_date: '1898', collection: ['pos'], image: { full: 'https://i/4_150px.jpg' }, links: { item: 'https://m/4' } },
+  ] }),
+  'jpsearch.go.jp': () => ({ hit: 2, list: [
+    { common: { id: '1', title: 'Print', contentsRightsType: 'ccby', thumbnailUrl: ['https://i/slideshow_s/1.jpg'], linkUrl: 'https://colbase/tnm/1' } },
+    { common: { id: '2', title: 'In copyright', contentsRightsType: 'incr', thumbnailUrl: ['https://i/slideshow_s/2.jpg'], linkUrl: 'https://colbase/tnm/2' } },
+  ] }),
   'api.europeana.eu': () => ({ totalResults: 2, items: [
     { id: '/1/a', title: ['Print'], edmPreview: ['https://t/1?x=1'], rights: ['http://creativecommons.org/publicdomain/mark/1.0/'] },
     { id: '/1/b', title: ['No image'] },
@@ -87,11 +97,14 @@ const museumFetch = (down = []) => async (input) => {
 };
 const museumIds = listProviders(env).filter((p) => p.kind === 'museum' && p.id !== 'museums').map((p) => p.id);
 
+// The National Gallery is searched in a list on this computer, where these words fit one work.
+const ONE = 'Saint James Major Tancredi';
+
 test('every service returns the same shape and leaves out images it may not use', async () => {
-  const web = await searchImages({ query: 'x', provider: 'serpapi' }, { env, fetch: reply(google) });
+  const web = await searchImages({ query: ONE, provider: 'serpapi' }, { env, fetch: reply(google) });
   assert.deepEqual(Object.keys(web.results[0]).sort(), FIELDS);
   for (const provider of museumIds) {
-    const { results } = await searchImages({ query: 'x', provider }, { env, fetch: museumFetch() });
+    const { results } = await searchImages({ query: ONE, provider }, { env, fetch: museumFetch() });
     assert.equal(results.length, 1, provider);
     assert.deepEqual(Object.keys(results[0]).sort(), FIELDS, provider);
     assert.ok(results[0].license, provider);
@@ -99,18 +112,18 @@ test('every service returns the same shape and leaves out images it may not use'
 });
 
 test('all museums are searched together, and one being down does not stop the rest', async () => {
-  const all = await searchImages({ query: 'x', provider: 'museums' }, { env, fetch: museumFetch() });
+  const all = await searchImages({ query: ONE, provider: 'museums' }, { env, fetch: museumFetch() });
   assert.equal(new Set(all.results.map((r) => r.source)).size, museumIds.length);
   assert.deepEqual(all.unavailable, []);
 
-  const some = await searchImages({ query: 'x', provider: 'museums' }, { env, fetch: museumFetch(['api.vam.ac.uk']) });
+  const some = await searchImages({ query: ONE, provider: 'museums' }, { env, fetch: museumFetch(['api.vam.ac.uk']) });
   assert.deepEqual(some.unavailable, ['V&A']);
   assert.equal(some.results.length, museumIds.length - 1);
 
   const none = museumFetch(Object.keys(museumSites));
-  await assert.rejects(searchImages({ query: 'x', provider: 'museums' }, { env, fetch: none }), /None of the museums/);
+  await assert.rejects(searchImages({ query: ONE, provider: 'museums' }, { env, fetch: none }), /None of the museums/);
 
-  const noKeys = await searchImages({ query: 'x', provider: 'museums' }, { env: { WEB_SEARCH: 'on' }, fetch: museumFetch() });
+  const noKeys = await searchImages({ query: ONE, provider: 'museums' }, { env: { WEB_SEARCH: 'on' }, fetch: museumFetch() });
   assert.equal(noKeys.results.length, museumIds.length - 2); // Smithsonian and Europeana need keys
   assert.deepEqual(noKeys.unavailable, []);
 });
@@ -123,21 +136,32 @@ test('without web search, only museums are asked and only free works come back',
     hosts.add(new URL(url).hostname);
     return watch(url, options);
   };
-  const { provider, results } = await searchImages({ query: 'x' }, { env: open, fetch });
+  const { provider, results } = await searchImages({ query: ONE }, { env: open, fetch });
   assert.equal(provider, 'museums');
-  assert.ok(results.length >= 6);
+  assert.ok(results.length >= 8);
   assert.ok(results.every((r) => ['Public domain', 'CC0'].includes(r.license)));
-  for (const host of ['api.vam.ac.uk', 'data.artmuseum.princeton.edu', 'www.digitalcommonwealth.org']) assert.ok(!hosts.has(host), host);
+  for (const host of ['api.vam.ac.uk', 'data.artmuseum.princeton.edu', 'www.digitalcommonwealth.org', 'jpsearch.go.jp']) assert.ok(!hosts.has(host), host);
 
   const none = () => assert.fail('should not ask');
-  for (const provider of ['serpapi', 'serper', 'vam', 'princeton']) await assert.rejects(searchImages({ query: 'x', provider }, { env: open, fetch: none }), { status: 403 });
+  for (const provider of ['serpapi', 'serper', 'vam', 'princeton']) await assert.rejects(searchImages({ query: ONE, provider }, { env: open, fetch: none }), { status: 403 });
   await assert.rejects(searchByImage({ image: Buffer.from([0xff, 0xd8]) }, { env: open, fetch: none }), { status: 403 });
   assert.deepEqual(await getSearchesLeft({ env: open, fetch: none }), { left: null, perMonth: null });
   assert.ok(listProviders(open).every((p) => p.kind === 'museum'));
 });
 
+test('the National Gallery list finds words in any order, without accents, and in pages', async () => {
+  const find = async (query, page = 0) => searchImages({ query, page, provider: 'nga' }, { env: {} });
+  assert.match((await find('horses tempesta')).results[0].artist, /Tempesta/);
+  assert.ok((await find('cezanne')).results.length);
+  assert.deepEqual((await find('cezanne')).results, (await find('Cézanne')).results);
+  const [first, second] = [await find('portrait'), await find('portrait', 1)];
+  assert.equal(first.hasMore, true);
+  assert.notEqual(first.results[0].id, second.results[0].id);
+  assert.deepEqual((await find('?!')).results, []);
+});
+
 test('museums are only asked again while they have more pages', async () => {
-  const { hasMore } = await searchImages({ query: 'x', provider: 'museums' }, { env, fetch: museumFetch() });
+  const { hasMore } = await searchImages({ query: ONE, provider: 'museums' }, { env, fetch: museumFetch() });
   assert.equal(hasMore, false);
 });
 

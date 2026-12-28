@@ -60,9 +60,13 @@ Images cost money on your own key. The Generate bar shows this month's spending,
 
 ## Museums
 
-The Met, Rijksmuseum, Art Institute of Chicago, Cleveland Museum of Art, Wellcome Collection and Minneapolis Institute of Art work without a key. The Smithsonian's art and design collections and Europeana (European museums) each need a free key. They are searched together and the results are mixed.
+The Met, the National Gallery of Art in Washington, the Rijksmuseum, the Library of Congress, the Art Institute of Chicago, the Cleveland Museum of Art, the Wellcome Collection and the Minneapolis Institute of Art work without a key. The Smithsonian's art and design collections and Europeana (European museums) each need a free key. They are searched together and the results are mixed.
 
-Every result has to be marked public domain or CC0 by its museum, or the app leaves it out. The code also holds the V&A (personal use only), Princeton (doesn't say what is still in copyright) and Digital Commonwealth ("no known restrictions"), which this version doesn't search. Museums can make mistakes, so check a work's page before you use it commercially.
+Every result has to be public domain or CC0, or the app leaves it out. The museums mark that themselves. The Library of Congress doesn't, so the app only takes its government posters from the 1930s and prints dated more than 95 years ago, which are out of copyright in the United States. The code also holds the V&A (personal use only), Princeton (doesn't say what is still in copyright), Digital Commonwealth ("no known restrictions") and Japan's national museums (every use needs the credit "ColBase"), which this version doesn't search.
+
+The National Gallery of Art has no search service. It publishes its catalog as CC0 files, and `scripts/build-nga-index.py` turned those into the list of 63,882 works in `src/search/catalogs/`, so that one is searched on your own computer.
+
+Museums can make mistakes, so check a work's page before you use it commercially.
 
 ## Swap or add a search service
 

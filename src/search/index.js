@@ -11,6 +11,9 @@ import * as mia from './providers/mia.js';
 import * as princeton from './providers/princeton.js';
 import * as commonwealth from './providers/commonwealth.js';
 import * as europeana from './providers/europeana.js';
+import * as nga from './providers/nga.js';
+import * as loc from './providers/loc.js';
+import * as colbase from './providers/colbase.js';
 import * as googleLens from './providers/google-lens.js';
 import * as serpapiClient from './serpapi-client.js';
 import { NEEDS_KEY, SearchError } from './http.js';
@@ -18,7 +21,7 @@ import { NEEDS_KEY, SearchError } from './http.js';
 export { NEEDS_KEY, SearchError };
 
 // To add a service: write providers/<name>.js and list it here.
-const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana].map((p) => [p.id, p]));
+const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana, nga, loc, colbase].map((p) => [p.id, p]));
 
 const ALL_MUSEUMS = 'museums';
 
@@ -122,7 +125,8 @@ const museums = {
     const list = [...providers.values()].filter((p) => p.kind === 'museum' && isOffered(p, deps.env) && p.isConfigured(deps.env));
     const settled = await Promise.allSettled(list.map((p) => p.search(params, deps)));
     const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
-    if (!ok.length) throw new SearchError('None of the museums answered. Try again in a moment.');
+    // A list on this computer always answers, even when nothing else can be reached.
+    if (settled.every((s, i) => s.status === 'rejected' || list[i].local)) throw new SearchError('None of the museums answered. Try again in a moment.');
 
     const results = [];
     const longest = Math.max(...ok.map((r) => r.results.length));
