@@ -153,7 +153,7 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 /* Start */
 .start { position: relative; height: 100%; overflow: hidden auto; background: var(--sky); isolation: isolate; }
 [data-look=light] .start { --sky: linear-gradient(127deg, #bbd2ea, #e2e6ee 45%, #f6ebe2 80%, #f2ccb5); --card: rgb(255 255 255 / .46); --typing: rgb(255 255 255 / .7); --picked: #fff; --picked-over: #fff; --on-picked: #33343f; --sh1: rgb(43 62 90 / .24); --sh2: rgb(43 62 90 / .15); }
-[data-look=dark] .start { --sky: linear-gradient(127deg, #243055, #262d4f 12.5%, #2a2b48 25%, #302a44 37.5%, #382c41 50%, #422f40 62.5%, #4d3440 75%, #57404e 87.5%, #5d516a); --card: rgb(255 255 255 / .13); --typing: rgb(255 255 255 / .22); --picked: rgb(255 255 255 / .3); --picked-over: rgb(255 255 255 / .195); --on-picked: #fff; --sh1: rgb(14 13 27 / .34); --sh2: rgb(14 13 27 / .24); }
+[data-look=dark] .start { --sky: linear-gradient(127deg, #243055, #262d4f 12.5%, #2a2b48 25%, #302a44 37.5%, #382c41 50%, #422f40 62.5%, #4d3440 75%, #57404e 87.5%, #5d516a); --card: rgb(255 255 255 / .13); --typing: rgb(255 255 255 / .22); --picked: rgb(255 255 255 / .4); --picked-over: rgb(255 255 255 / .31); --on-picked: #fff; --sh1: rgb(14 13 27 / .34); --sh2: rgb(14 13 27 / .24); }
 /* Set again here, because the colors of the shadows changed. */
 .start { --shadow: 0 16px 36px var(--sh1), 0 3px 10px var(--sh2); --lift: inset 0 1px 1px var(--g2), 0 2px 8px var(--sh2); }
 .start :is(.ways button, .bar, .card) { background: var(--shine), var(--card); box-shadow: var(--edge), var(--shadow); backdrop-filter: var(--glass); }
