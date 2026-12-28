@@ -100,6 +100,32 @@ export const hasRun = (s) => Boolean(s.hasRun || s.ran);
 export const nameOf = (s) => (s.like && (s.ran || s.likeOf) ? `more ${s.ran || s.likeOf}` : s.ran || '');
 export const visible = (s) => s.results.filter((i) => !s.gone.includes(i.id));
 
+/** What an image or a group can be a reference for, with the words for the image model about one picture and about several. */
+export const USES = [
+  { id: 'style', label: 'Style', one: 'copy how it is made: medium, line, texture and mood', many: 'copy how they are made: medium, line, texture and mood' },
+  { id: 'color', label: 'Color', one: 'use its colors', many: 'use their colors' },
+  { id: 'composition', label: 'Composition', one: 'follow its layout and framing', many: 'follow their layout and framing' },
+  { id: 'subject', label: 'Subject', one: 'show what is in it', many: 'show what is in them' },
+  { id: 'lighting', label: 'Lighting', one: 'light the picture like it', many: 'light the picture like them' },
+  { id: 'lettering', label: 'Lettering', one: 'draw letters like it', many: 'draw letters like them' },
+];
+export const usesOf = (box) => (box.use?.length ? box.use : ['style']);
+
+/** Turns a choice on or off. The last one stays on. */
+export function toggleUse(p, id, use) {
+  const old = usesOf(p.boxes.find((b) => b.id === id));
+  const next = old.includes(use) ? old.filter((u) => u !== use) : [...old, use];
+  return next.length ? editBox(p, id, { use: next }) : p;
+}
+
+const listed = (words, comma = ', ') => (words.length > 1 ? `${words.slice(0, -1).join(comma)} and ${words.at(-1)}` : words[0]);
+
+/** The choices as words for a button, such as "Color and composition". */
+export function useWords(box) {
+  const words = USES.filter((u) => usesOf(box).includes(u.id)).map((u, i) => (i ? u.label.toLowerCase() : u.label));
+  return words.length > 3 ? `${words[0]}, ${words[1]} + ${words.length - 2} more` : listed(words);
+}
+
 export const isGroup = (box) => box.images?.length > 1;
 export const isSketch = (box) => box.ink !== undefined;
 const boxWith = (p, imageId) => p.boxes.find((b) => b.images?.some((i) => i.id === imageId));
@@ -107,9 +133,9 @@ export const isAdded = (p, imageId) => Boolean(boxWith(p, imageId));
 
 /**
  * Puts an image on the canvas, or moves it there from another box.
- * @param {{ to?: string, at?: { x: number, y: number } }} place the box to join. Without one, the image stands alone at `at` or in a free spot.
+ * @param {{ to?: string, at?: { x: number, y: number }, use?: string[] }} place the box to join. Without one, the image stands alone at `at` or in a free spot.
  */
-export function putImage(p, image, { to, at } = {}) {
+export function putImage(p, image, { to, at, use } = {}) {
   const from = boxWith(p, image.id);
   if (from && from.id === to) return p;
   if (from && !to && !isGroup(from)) return at ? editBox(p, from.id, at) : p;
@@ -117,9 +143,11 @@ export function putImage(p, image, { to, at } = {}) {
   const fromSearch = !from && searchOf(p).results.some((i) => i.id === image.id);
   const rest = from ? removeImage(p, from.id, image.id) : p;
   const id = to ?? uid();
+  // Out of a group, an image is still used for the same thing.
+  const same = use ?? from?.use;
   const next = to
     ? editBox(rest, to, (b) => ({ images: [...b.images, image] }))
-    : addBox(rest, { id, name: freeName(rest, from ? from.name : topicOf(searchOf(p))), images: [image] }, at);
+    : addBox(rest, { id, name: freeName(rest, from ? from.name : topicOf(searchOf(p))), images: [image], ...(same && { use: same }) }, at);
   return fromSearch ? editSearch(next, searchOf(p).id, { into: id }) : next;
 }
 
@@ -169,7 +197,7 @@ export const addSketch = (p, at) => addBox(p, { name: 'Sketch', ink: '', follow:
 
 /** Puts something saved in the Library on the canvas. Images that are already there move into it. */
 export function placeBox(p, box, at) {
-  if (box.images?.length === 1) return putImage(p, box.images[0], { at });
+  if (box.images?.length === 1) return putImage(p, box.images[0], { at, use: box.use });
   const rest = (box.images ?? []).reduce((next, { id }) => {
     const from = boxWith(next, id);
     return from ? removeImage(next, from.id, id) : next;
@@ -192,7 +220,7 @@ function addBox(p, box, at) {
 
 /** Roughly how large a box is drawn, for finding room beside it. */
 export const widthOf = (box) => (box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
-export const heightOf = (box) => (isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 218);
+export const heightOf = (box) => (isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
 
 const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
 
@@ -224,7 +252,7 @@ export const styleOf = (box) => (isGroup(box) && box.style?.of === styleKey(box)
 
 /**
  * Turns the canvas into what a model needs. Returns null when there is nothing on it.
- * Each group is described as one style, and two or more groups as a blend. A single image is only a reference.
+ * Each card says what it is used for. A group is one style, two or more are a blend, and a single image follows them.
  * When there are too many images, every box gets a fair share, and `left` says how many didn't fit.
  */
 export function recipeOf(p, most) {
@@ -252,22 +280,26 @@ export function recipeOf(p, most) {
     first = last + 1;
     return { box, which, one: images.length === 1 };
   });
-  const styles = used.filter(({ box }) => isGroup(box));
-  const singles = used.filter(({ box }) => !isGroup(box));
-  const guide = styles.map(({ box, which, one }, i) => {
-    const shared = styleOf(box);
-    return `${which} ${one ? 'shows' : 'together show'} ${styles.length > 1 ? `style ${i + 1}` : 'the style'}${shared ? `: ${shared}` : ''}. Follow what these images have in common in color, light, line, texture, layout and lettering, not any one of them, and do not copy their subjects or words.`;
+  // Each card has its own line, so no picture is used for something that wasn't asked of it.
+  const styles = used.filter(({ box }) => isGroup(box) && usesOf(box).includes('style'));
+  const guide = used.map(({ box, which, one }) => {
+    const uses = usesOf(box);
+    const words = USES.filter((u) => uses.includes(u.id)).map((u) => (one ? u.one : u.many));
+    if (uses.includes('style')) {
+      const shared = isGroup(box) && styleOf(box);
+      if (shared) words[0] += ` (${shared})`;
+    }
+    const common = !one && uses.some((id) => id !== 'subject') ? ' Follow what they have in common, not any one of them.' : '';
+    const second = !isGroup(box) && uses.includes('style') && styles.length ? ` But let the style of ${listed(styles.map((x) => x.which.toLowerCase()))} lead.` : '';
+    return `${which}: ${listed(words, '; ')}.${common}${second} Ignore the rest of ${one ? 'this picture' : 'these pictures'}.`;
   });
-  if (styles.length > 1) guide.push(`Blend these ${styles.length} styles into one new look, with a clear part of each in it.`);
-  if (singles.length) {
-    guide.push(`${singles.map((x) => x.which).join(', ')}: ${singles.length > 1 ? 'separate references, each on its own' : 'a single reference'}. Use what ${singles.length > 1 ? 'each one shows' : 'it shows'} where it fits${styles.length ? `, but let the ${styles.length > 1 ? 'blended styles' : 'style'} set the look` : ''}.`);
-  }
+  if (styles.length > 1) guide.push(`Blend the styles of ${listed(styles.map((x) => x.which.toLowerCase()))} into one new look, with a clear part of each in it.`);
   sketches.forEach((box, i) => {
     guide.push(`Image ${first + i}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
   });
   return {
     note, boxes,
-    prompt: [note || (styles.length ? 'Make a new image in this style.' : (singles.length ? 'Make a new image inspired by the references.' : 'Make a finished image from the sketch.')), guide.join('\n')].filter(Boolean).join('\n\n'),
+    prompt: [guide.join('\n'), note || (used.length ? 'Make a new image from these references.' : 'Make a finished image from the sketch.')].filter(Boolean).join('\n\n'),
     // A sketch goes as its drawing. It becomes a picture when the images are made.
     references: [...picked.flatMap(({ images }) => images), ...sketches.map(({ id, ink, picture }) => ({ id, ink, picture }))],
     left: Math.max(0, total - room),

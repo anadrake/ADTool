@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage } from './project.js';
+import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, usesOf } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 
@@ -110,11 +110,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     if (!hasRun(search) && (search.query || search.like)) run(search.id);
   }, [search, run]);
 
-  // Sums up each group's style a moment after its images change, one group at a time.
+  // Sums up the style of each group used for it, a moment after its images change, one group at a time.
   const describer = models.some((m) => m.id === 'google' && m.connected);
   const failed = useRef(new Set());
   const [describing, setDescribing] = useState(false);
-  const plain = describer && !describing && project.boxes.find((b) => isGroup(b) && b.style?.of !== styleKey(b) && !failed.current.has(styleKey(b)));
+  const plain = describer && !describing && project.boxes.find((b) => isGroup(b) && usesOf(b).includes('style') && b.style?.of !== styleKey(b) && !failed.current.has(styleKey(b)));
   const waiting = plain ? styleKey(plain) : '';
   useEffect(() => {
     if (!waiting) return undefined;

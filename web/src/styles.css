@@ -103,8 +103,8 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
   background: radial-gradient(520px 460px at 60% 34%, #494458, #49445800 72%), radial-gradient(560px 520px at 92% 78%, #403a4e, #403a4e00 72%), radial-gradient(600px 520px at 48% 96%, #544a64, #544a6400 72%), radial-gradient(520px 520px at 6% 12%, #463f54, #463f5400 72%), radial-gradient(520px 460px at 20% 88%, #3b3646, #3b364600 72%), #292632;
 }
 /* The Add strip and the bottom bar are solid, so their controls are too. */
-[data-look=light] :is(.strip, .controls, .summary) { --quiet: #55564f; --ct: #eceaf1; --ct-hover: #dfdbe9; }
-[data-look=dark] :is(.strip, .controls, .summary) { --quiet: #cdc7da; --ct: #3a3545; --ct-hover: #4b4558; }
+[data-look=light] :is(.strip, .controls, .summary, .use-menu) { --quiet: #55564f; --ct: #eceaf1; --ct-hover: #dfdbe9; }
+[data-look=dark] :is(.strip, .controls, .summary, .use-menu) { --quiet: #cdc7da; --ct: #3a3545; --ct-hover: #4b4558; }
 [data-look] :is(.panel-button, .round:not(.remove, .clear)) { box-shadow: var(--lift); }
 [data-look] .menu { backdrop-filter: var(--glass); }
 /* This one opens over pictures, so it is less see-through. */
@@ -362,11 +362,16 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .box header input { min-width: 0; border-radius: 8px; }
 .box header input:hover { background: var(--ct); }
 .box header input:focus { background: var(--ct-hover); }
-.box > p { display: -webkit-box; margin: 3px 0 9px; overflow: hidden; color: var(--quiet); font-size: 14px; line-height: 18px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.use { display: flex; align-items: center; gap: 7px; max-width: 100%; height: 32px; margin: 2px 0 10px; padding: 0 10px 0 13px; border-radius: 99px; background: var(--ct); font-size: 14px; white-space: nowrap; }
+.use:hover { background: var(--ct-hover); }
+.use b { overflow: hidden; text-overflow: ellipsis; }
+.use svg { flex: none; transition: rotate .38s var(--quick); }
+.use[aria-expanded=true] svg { rotate: 180deg; }
+.react-flow__node:has(.use-menu) { z-index: 1000 !important; }
 .box.one { width: 188px; }
 .box.one h2 { font-size: 20px; white-space: nowrap; }
-.box.one ul { display: block; margin-top: 6px; }
-.box.one li img { height: 152px; }
+.box.one ul { display: block; }
+.box.one li img { height: 124px; }
 .box.images { transition: background-color .16s, box-shadow .2s; }
 .box.images.over { background: var(--drop); }
 .box header .remove { width: 34px; height: 34px; background: none; }
@@ -630,6 +635,16 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .image-search::backdrop, .preview::backdrop { transition: opacity .3s; }
 :is(.image-search, .preview)[data-leaving]::backdrop { opacity: 0; }
 @starting-style { .image-search::backdrop, .preview::backdrop { opacity: 0; } }
+.box .use-menu { left: calc(100% + 8px); width: 224px; padding: 6px; background: var(--bar); backdrop-filter: none; cursor: default; transform-origin: 0 var(--from); transition: opacity .18s, scale .38s var(--quick), translate .38s var(--quick); }
+.box .use-menu[data-side=left] { right: calc(100% + 8px); left: auto; transform-origin: 100% var(--from); }
+.box .use-menu[data-side=under] { transform-origin: 40px var(--from); }
+.use-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 5px 9px; border-radius: 10px; font-size: 15px; font-weight: 600; text-align: left; }
+.use-menu button:hover { background: var(--ct); }
+.use-menu button:hover i { background: var(--ct-hover); }
+.use-menu svg { flex: none; }
+.use-menu small { display: block; font-weight: 400; line-height: 1.25; }
+.use-menu i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin-left: auto; border-radius: 99px; background: var(--ct); color: transparent; }
+.use-menu [aria-pressed=true] i { background: var(--accent); color: var(--ink); }
 .pick .menu { transform-origin: 40px 100%; }
 .settings section, .more-menu .menu, .add-to .menu { transform-origin: calc(100% - 20px) 0; }
 .sources .menu { transform-origin: 40px 0; }

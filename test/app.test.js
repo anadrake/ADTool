@@ -12,9 +12,7 @@ import { loadReference } from '../src/references.js';
 import { openRuns } from '../src/runs.js';
 import { SearchError } from '../src/search/index.js';
 import { fillPanel, MAKING, START, togglePanel } from '../web/src/panels.js';
-import {
-  addOwnImages, addPrompt, dropImage, editBox, fillSearch, isAdded, isBlank, mixIn, newProject, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, upgrade, visible,
-} from '../web/src/project.js';
+import { addOwnImages, addPrompt, dropImage, editBox, fillSearch, isAdded, isBlank, mixIn, newProject, placeBox, putImage, recipeOf, removeImage, restore, searchAgain, searchByImage, searchLike, searchOf, startSearch, styleKey, toggleImage, toggleUse, upgrade, usesOf, useWords, visible } from '../web/src/project.js';
 
 const folder = () => mkdtemp(join(tmpdir(), 'adtool-'));
 const pic = (id) => ({ id, title: id, thumbUrl: `https://t/${id}`, imageUrl: `https://o/${id}` });
@@ -300,16 +298,16 @@ test('a group is one style, two groups are a blend, and a single image is only a
   let recipe = recipeOf(p, 14);
   assert.equal(recipe.note, 'A lily');
   assert.deepEqual(recipe.references.map((r) => r.id), ['a', 'b', 'mine']);
-  assert.match(recipe.prompt, /^A lily\n\nImages 1 to 2 together show the style\. /);
-  assert.match(recipe.prompt, /Image 3: a single reference\..* let the style set the look/);
+  assert.match(recipe.prompt, /^Images 1 to 2: copy how they are made: medium, line, texture and mood\. Follow what they have in common, .* Ignore the rest of these pictures\.\n[^]*\n\nA lily$/);
+  assert.match(recipe.prompt, /\nImage 3: copy how it is made.* let the style of images 1 to 2 lead\. Ignore the rest of this picture\./);
   assert.doesNotMatch(recipe.prompt, /Blend/);
 
   const group = p.boxes.find((b) => b.images?.length === 2);
   p = editBox(p, group.id, { style: { of: styleKey(group), text: 'gold on black' } });
   p = addOwnImages(p, [pic('c')], { to: p.boxes.find((b) => b.images?.length === 1).id });
   recipe = recipeOf(p, 14);
-  assert.match(recipe.prompt, /together show style \d: gold on black\. /);
-  assert.match(recipe.prompt, /Blend these 2 styles into one new look/);
+  assert.match(recipe.prompt, /texture and mood \(gold on black\)\. /);
+  assert.match(recipe.prompt, /Blend the styles of images \d to \d and images \d to \d into one new look/);
   // Too many images: every box still gets a share.
   assert.deepEqual(recipeOf(p, 2).references.map((r) => r.id).sort(), ['a', 'mine']);
   assert.equal(recipeOf(p, 2).left, 2);
@@ -317,9 +315,33 @@ test('a group is one style, two groups are a blend, and a single image is only a
   assert.doesNotMatch(recipeOf(toggleImage(p, pic('b')), 14).prompt, /gold on black/);
 
   const loose = recipeOf(addOwnImages(newProject(''), [pic('x'), pic('y')]), 14);
-  assert.match(loose.prompt, /inspired by the references[^]*Image 1, Image 2: separate references/);
-  assert.doesNotMatch(loose.prompt, /style/);
+  assert.match(loose.prompt, /^Image 1: .*\nImage 2: .*\n\nMake a new image from these references\.$/);
+  assert.doesNotMatch(loose.prompt, /style|common/);
   assert.equal(recipeOf(newProject(''), 14), null);
+});
+
+test('an image keeps what it is used for as it moves between groups', () => {
+  let p = addOwnImages(newProject(''), [pic('a')]);
+  const id = p.boxes[0].id;
+  p = addOwnImages(p, [pic('b')], { to: id });
+  p = editBox(p, id, { style: { of: styleKey(p.boxes[0]), text: 'gold on black' } });
+  assert.equal(useWords(p.boxes[0]), 'Style');
+  p = toggleUse(p, id, 'style');
+  assert.equal(useWords(p.boxes[0]), 'Style');
+  p = toggleUse(toggleUse(p, id, 'composition'), id, 'color');
+  assert.equal(useWords(p.boxes[0]), 'Style, color and composition');
+  p = toggleUse(p, id, 'style');
+  assert.equal(recipeOf(p, 14).prompt.split('\n')[0], 'Images 1 to 2: use their colors and follow their layout and framing. Follow what they have in common, not any one of them. Ignore the rest of these pictures.');
+
+  p = putImage(p, pic('b'), { at: { x: 900, y: 0 } });
+  assert.deepEqual(p.boxes.map(useWords), ['Color and composition', 'Color and composition']);
+  p = toggleUse(toggleUse(toggleUse(p, id, 'subject'), id, 'lighting'), id, 'lettering');
+  assert.equal(useWords(p.boxes[0]), 'Color, composition + 3 more');
+  // It takes the choice of the group it joins.
+  p = putImage(p, pic('b'), { to: id });
+  assert.equal(p.boxes.length, 1);
+  assert.equal(usesOf(p.boxes[0]).length, 5);
+  assert.deepEqual(usesOf(placeBox(newProject(''), { name: 'x', images: [pic('c')], use: ['color'] }).boxes[0]), ['color']);
 });
 
 test('more like this starts a search from an image, named after the search it came from', () => {

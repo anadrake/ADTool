@@ -38,10 +38,10 @@ test('a sketch is used once it has a drawing, and always gets a place among the 
   let p = addSketch(newProject(''));
   assert.equal(recipeOf(p, 14), null);
   p = editBox(p, p.boxes[0].id, { ink: 'M1 1L9 9' });
-  assert.match(recipeOf(p, 14).prompt, /^Make a finished image from the sketch\.\n\nImage 1: a rough sketch.*general layout/);
+  assert.match(recipeOf(p, 14).prompt, /^Image 1: a rough sketch.*general layout[^]*\n\nMake a finished image from the sketch\.$/);
   p = editBox(p, p.boxes[0].id, { follow: 'closely' });
   p = placeBox(p, { name: 'Lilies', images: ['a', 'b', 'c'].map(image) });
   const recipe = recipeOf(p, 3);
   assert.deepEqual([recipe.references.length, recipe.references[2].ink, recipe.left], [3, 'M1 1L9 9', 1]);
-  assert.match(recipe.prompt, /Images 1 to 2 together.*Image 3: a rough sketch.*Keep every shape/s);
+  assert.match(recipe.prompt, /Images 1 to 2: copy.*Image 3: a rough sketch.*Keep every shape/s);
 });
