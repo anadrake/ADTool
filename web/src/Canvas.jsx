@@ -155,11 +155,11 @@ function Board({ project, layout, viewport, panels, change, update, shelf, onFin
       {!project.boxes.length && <p className="empty">{panels.open.search ? 'Drag images here to start' : 'Add a prompt, search, sketch or images to start'}</p>}
       <div className="strip" role="group" aria-label="Add inputs">
         <span>Add</span>
-        <button type="button" onClick={() => change((p) => addPrompt(p))}><Icon name="prompt" size={20} />Prompt</button>
-        <button type="button" onClick={onFindMore}><Icon name="search" size={20} />Search</button>
-        <button type="button" onClick={() => change((p) => addSketch(p))}><Icon name="pencil" size={20} />Sketch</button>
-        <label><Icon name="image" size={20} />Images<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { addPictures([...e.target.files]); e.target.value = ''; }} /></label>
-        <button type="button" aria-pressed={shelf} onClick={onLibrary}><Icon name="folder" size={20} />Library</button>
+        <button type="button" title="Prompt" onClick={() => change((p) => addPrompt(p))}><Icon name="prompt" size={20} />Prompt</button>
+        <button type="button" title="Search" onClick={onFindMore}><Icon name="search" size={20} />Search</button>
+        <button type="button" title="Sketch" onClick={() => change((p) => addSketch(p))}><Icon name="pencil" size={20} />Sketch</button>
+        <label title="Images"><Icon name="image" size={20} />Images<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { addPictures([...e.target.files]); e.target.value = ''; }} /></label>
+        <button type="button" title="Library" aria-pressed={shelf} onClick={onLibrary}><Icon name="folder" size={20} />Library</button>
       </div>
       {children}
     </section>

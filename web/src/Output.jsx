@@ -3,12 +3,13 @@ import { SaveButton } from './Library.jsx';
 import { PanelButton } from './Panels.jsx';
 import { Ink, lessInk, MARK } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
+import { zip } from './zip.js';
 
 /**
  * Finished images: one large, the rest small beside it.
  * mode: 'open' beside other panels, 'shut' as a strip, or 'full' with the window to itself.
  */
-export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit }) {
+export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack }) {
   const all = runs.flatMap((run) => run.images.map((image) => ({ run, image })));
   const current = all.find((x) => x.image.id === chosen) ?? all[0];
   const thumb = ({ run, image }) => <Small key={image.id} run={run} image={image} chosen={image === current?.image} onClick={() => onChoose(image.id)} />;
@@ -27,6 +28,7 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
     <aside className={`output ${mode}`} aria-label="Output">
       <header>
         <h2>Output</h2>
+        <ExportAll project={project} runs={runs} />
         <PanelButton panel="output" panels={panels} />
       </header>
       <div className="runs">
@@ -42,8 +44,41 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
           </section>
         ))}
       </div>
-      {current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} />}
+      {current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} />}
     </aside>
+  );
+}
+
+const nameOf = (project, runs, image) => {
+  const version = versionOf(runs, image.id);
+  return `${project.name} ${version > 1 ? `v${version} ` : ''}${image.id.slice(0, 4)}.${image.url?.split('.').pop()}`.replaceAll('/', '-');
+};
+
+/** Saves every finished image of the project as one zip. */
+function ExportAll({ project, runs }) {
+  const [state, setState] = useState('');
+  const done = runs.flatMap((r) => r.images).filter((i) => i.status === 'done');
+  if (done.length < 2) return null;
+  const save = async () => {
+    setState('busy');
+    try {
+      const files = await Promise.all(done.map(async (image) => {
+        const res = await fetch(image.url);
+        if (!res.ok) throw new Error('An image could not be read');
+        return { name: nameOf(project, runs, image), bytes: new Uint8Array(await res.arrayBuffer()) };
+      }));
+      const url = URL.createObjectURL(new Blob(zip(files), { type: 'application/zip' }));
+      Object.assign(document.createElement('a'), { href: url, download: `${project.name} images.zip`.replaceAll('/', '-') }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setState('');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <button type="button" className="quiet" disabled={state === 'busy'} title={`Saves all ${done.length} images in one zip file`} onClick={save}>
+      {state === 'busy' ? 'Exporting…' : state === 'failed' ? 'Try Export Again' : 'Export All'}
+    </button>
   );
 }
 
@@ -58,7 +93,7 @@ function Small({ run, image, chosen, onClick }) {
   );
 }
 
-function Large({ run, image, project, runs, busy, onEdit }) {
+function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack }) {
   const [change, setChange] = useState('');
   const [problem, setProblem] = useState('');
   const [ink, setInk] = useState('');
@@ -66,8 +101,6 @@ function Large({ run, image, project, runs, busy, onEdit }) {
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
   const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
-  const type = image.url?.split('.').pop();
-  const name = `${project.name} ${version > 1 ? `v${version} ` : ''}${image.id.slice(0, 4)}.${type}`.replaceAll('/', '-');
 
   // Dragging a finished image onto the canvas makes it an input like any other.
   const drag = (e) => carry(e, asInput(run, image));
@@ -90,10 +123,18 @@ function Large({ run, image, project, runs, busy, onEdit }) {
               {ink && <button type="button" className="round" aria-label="Take back the last line" title="Undo the last line" onClick={() => setInk(lessInk(ink))}><Icon name="undo" size={16} /></button>}
             </div>
             <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />
-            <a className="round" href={image.url} download={name} aria-label="Download"><Icon name="download" size={17} /></a>
+            <a className="round" href={image.url} download={nameOf(project, runs, image)} aria-label="Download"><Icon name="download" size={17} /></a>
           </>
         )}
       </figure>
+      {image.status !== 'working' && (
+        <div className="made-with">
+          {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
+          <i />
+          {run.boxes && <button type="button" className="quiet" title="Puts the canvas back as it was for this image" onClick={() => onBack(run)}>Use These Inputs</button>}
+          <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new image" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
+        </div>
+      )}
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
       {problem && <small className="problem" role="alert">{problem}</small>}
       <form onSubmit={submit}>

@@ -98,13 +98,14 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   /** Starts a run and returns it straight away. Its images fill in as they finish. */
   async function start(projectId, request) {
     const model = models.get(request.model);
-    const { prompt, count, shape, size, references = [], parent = null, note = '' } = request;
+    const { prompt, count, shape, size, references = [], parent = null, note = '', boxes = null } = request;
     if (!model) throw new SearchError('Choose a model', 400);
     const key = env[model.envName];
     if (!key) throw new SearchError(`Connect ${model.label} first`, 400);
     if (typeof prompt !== 'string' || !prompt.trim()) throw new SearchError('Write a prompt first', 400);
     if (prompt.length > LONGEST_PROMPT) throw new SearchError('That prompt is too long', 400);
     if (!COUNTS.includes(count) || !SHAPES.includes(shape) || !SIZES.includes(size)) throw new SearchError('Choose a number, shape and size', 400);
+    if (model.sizes && !model.sizes.includes(size)) throw new SearchError(`${model.label} makes images up to ${model.sizes.at(-1)}`, 400);
     if (!Array.isArray(references) || references.length > model.maxReferences) throw new SearchError(`${model.label} takes up to ${model.maxReferences} images`, 400);
 
     const runs = await list(projectId);
@@ -117,6 +118,8 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
 
     const run = {
       id: randomUUID(), createdAt: now().getTime(), model: model.id, prompt, note, shape, size, references, parent,
+      // What was on the canvas, so that it can be put back.
+      ...(Array.isArray(boxes) && { boxes }),
       images: Array.from({ length: count }, () => ({ id: randomUUID(), status: 'working' })),
     };
     runs.unshift(run);

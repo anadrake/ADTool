@@ -319,6 +319,11 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .strip { position: absolute; top: 84px; left: 16px; display: grid; gap: 2px; width: 72px; padding: 6px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); font-size: 13px; font-weight: 600; text-align: center; }
 .strip > span { padding: 4px 0; color: var(--quiet); font-weight: 700; }
 .strip button, .strip label { position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; height: 58px; border-radius: 12px; cursor: pointer; }
+@media (max-height: 700px) {
+  .strip { width: 56px; font-size: 0; }
+  .strip > span { display: none; }
+  .strip button, .strip label { gap: 0; height: 44px; }
+}
 .strip button:hover, .strip label:hover { background: var(--ct); }
 .react-flow { --xy-background-color: transparent; }
 .react-flow__pane { cursor: grab; }
@@ -419,6 +424,13 @@ section.canvas { container: canvas / inline-size; }
 .large figure > div { display: grid; place-items: center; width: 100%; max-height: 100%; padding: 24px; border-radius: 12px; background: var(--ct); text-align: center; }
 .large figure > b { position: absolute; top: 12px; left: 12px; padding: 6px 13px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 14px; box-shadow: var(--shadow); }
 .large figure > a { position: absolute; right: 12px; bottom: 12px; width: 40px; height: 40px; background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+[data-look] .pick .menu.wide { max-height: calc(100vh - 220px); overflow: hidden auto; }
+button.quiet { flex: none; height: 38px; padding: 0 15px; border-radius: 999px; background: var(--ct); font-size: 14px; font-weight: 600; transition: background-color .16s; }
+button.quiet:hover { background: var(--ct-hover); }
+button.quiet:disabled { opacity: .5; }
+.made-with { display: flex; flex: none; align-items: center; gap: 6px; }
+.made-with img { flex: 0 1 38px; min-width: 0; height: 38px; border-radius: 9px; object-fit: cover; }
+.made-with i { flex: 1 0 0; }
 .large small { color: var(--quiet); font-size: 14px; }
 .large small.problem { color: var(--bad); }
 .large form { flex: none; display: flex; align-items: flex-end; height: 114px; border-radius: 20px; background: var(--ct); transition: background-color .16s; }

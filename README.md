@@ -16,6 +16,7 @@ Needs [Node](https://nodejs.org) 22 or newer.
 | Key | What it is for | Cost |
 | --- | --- | --- |
 | Nano Banana (Google) or GPT Image (OpenAI) | Making images. Nano Banana also writes the search words for More Like This | Paid per image |
+| OpenRouter | Four more image models with one key: Muse Image 2, FLUX 3.1, Qwen Image 3 and Seedream 5.5 | Paid per image, about 1 to 5 cents at 1K and 2K |
 | SerpApi | Searching Pinterest, Google Images, Instagram and Behance | Has a free monthly allowance |
 | Serper | More Like This | Starts with free credits |
 | Smithsonian, Europeana | Two more museum collections | Free |
@@ -31,6 +32,8 @@ Projects save themselves to `data/`, which git ignores along with `.env`.
 Start screen, searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds others in the same style: Google writes search words for the image, Serper runs them (10 credits a click), and this computer sorts the results by look. Museums fill in after. The first use downloads about 120 MB into `data/models`.
 
 **Library** keeps groups of images, prompts, sketches and results you saved with the bookmark, so you can drag them into any project. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.
+
+Under a finished image, **Use These Inputs** puts the canvas back as it was when the image was made, and **Make Another** runs the same request once more. **Export All** saves every finished image of the project as one zip.
 
 Images cost money on your own key. The Generate bar shows this month's spending, and the app stops at the monthly limit in Settings ($20 to start). Results are kept in `data/` even if you close the page.
 

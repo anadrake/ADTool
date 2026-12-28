@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { saveKey } from './keys.js';
 import * as google from './models/google.js';
 import * as openai from './models/openai.js';
+import { models as openrouter } from './models/openrouter.js';
 import { openLibrary } from './library.js';
 import { openStore } from './projects.js';
 import { openRuns } from './runs.js';
@@ -22,7 +23,7 @@ const ENV_FILE = fileURLToPath(new URL('../.env', import.meta.url));
 const DATA = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url));
 const store = openStore(DATA);
 const library = openLibrary(DATA);
-const models = new Map([google, openai].map((m) => [m.id, m]));
+const models = new Map([google, openai, ...openrouter].map((m) => [m.id, m]));
 const connectable = new Map([...models.values(), ...services].map((s) => [s.id, s]));
 const runs = openRuns(DATA, store, models);
 const similar = openSimilar({ look: openLook(DATA), store, charge: runs.charge });
@@ -130,7 +131,7 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/style' && req.method === 'POST') return json(200, await similar.style(await readJson(req)));
     if (url.pathname === '/api/models') {
-      return json(200, [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, connected: Boolean(process.env[m.envName]) })));
+      return json(200, [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, sizes: m.sizes, service: m.service, connected: Boolean(process.env[m.envName]) })));
     }
     if (url.pathname.startsWith('/api/models/') && req.method === 'POST') {
       const model = connectable.get(url.pathname.slice('/api/models/'.length));

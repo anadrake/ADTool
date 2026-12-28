@@ -8,7 +8,7 @@ import { asInput, Output } from './Output.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
+import { bringBack, fillSearch, hasRun, inUse, isBlank, isGroup, mixIn, placeBox, recipeOf, restore, searchOf, styleKey, toggleImage } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { glide } from './ui.jsx';
@@ -144,9 +144,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     return () => clearInterval(timer);
   }, [working, readRuns]);
 
-  const settings = { ...DEFAULT_SETTINGS, ...project.settings };
+  const chosenSettings = { ...DEFAULT_SETTINGS, ...project.settings };
   const images = models.filter((m) => m.kind === 'image');
-  const model = images.find((m) => m.id === settings.model);
+  const model = images.find((m) => m.id === chosenSettings.model);
+  // Not every model makes the largest size.
+  const settings = model?.sizes?.includes(chosenSettings.size) === false ? { ...chosenSettings, size: model.sizes.at(-1) } : chosenSettings;
   const recipe = recipeOf(project, model?.maxReferences ?? 14);
 
   // Returns a message when it could not start.
@@ -164,13 +166,13 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     }
   }
   async function generate() {
-    const { note, prompt, references } = recipe;
+    const { note, prompt, references, boxes } = recipe;
     // Drawings are turned into pictures now. The button stays off meanwhile.
     setStarting(true);
     let trouble;
     try {
       const pictures = await Promise.all(references.map((r) => (r.ink === undefined ? r : sketchToImage(r))));
-      trouble = await make({ note, prompt, references: pictures, count: settings.count });
+      trouble = await make({ note, prompt, boxes, references: pictures, count: settings.count });
     } catch (err) {
       setStarting(false);
       trouble = err.message;
@@ -179,6 +181,12 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     if (trouble) return;
     glide(() => setOpen(MAKING));
   }
+  // The same request again, however the canvas has changed since.
+  const again = ({ model: maker, prompt, note, shape, size, references, parent, boxes }, count) => make({ model: maker, prompt, note, shape, size, references, parent, boxes, count });
+  const goBack = (from) => {
+    change((p) => bringBack(p, from));
+    if (!open.canvas) panels.toggle('canvas');
+  };
   // `ink` is what was drawn on the image, if anything. The model then also gets a copy with the marks on it.
   async function edit(from, image, words, ink) {
     const request = { count: 1, shape: from.shape, size: from.size, parent: image.id, note: words || 'Your drawing' };
@@ -257,7 +265,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       ) : <aside className="folded-canvas" aria-label="Canvas, folded"><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>}
       {made && (
         <Output
-          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit}
+          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit} onAgain={again} onBack={goBack}
           onOpen={() => panels.toggle('output')}
         />
       )}

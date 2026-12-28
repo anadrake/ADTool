@@ -8,9 +8,14 @@ const LOOKS = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']];
 export function Settings({ look, onLook, open, onOpen, models, onModels, usage, onUsage }) {
   const box = useDismiss(open, () => onOpen(false));
   const limitTo = (limit) => setLimit(limit).then(onUsage, () => {});
-  const update = (id, connected) => onModels((all) => all.map((m) => (m.id === id ? { ...m, connected } : m)));
+  // Models that share one key are one row, and connect together.
+  const rowOf = (m) => m.service ?? m.id;
+  const update = (row, connected) => onModels((all) => all.map((m) => (rowOf(m) === row ? { ...m, connected } : m)));
 
-  const list = (kind) => models.filter((m) => m.kind === kind).map((m) => <Model key={m.id} model={m} onChange={(connected) => update(m.id, connected)} />);
+  const list = (kind) => models.filter((m, i) => m.kind === kind && models.findIndex((x) => rowOf(x) === rowOf(m)) === i).map((m) => {
+    const shared = m.service && { label: m.service, use: models.filter((x) => x.service === m.service).map((x) => x.label).join(', ') };
+    return <Model key={rowOf(m)} model={{ ...m, ...shared }} onChange={(connected) => update(rowOf(m), connected)} />;
+  });
 
   return (
     <div className="settings" ref={box}>

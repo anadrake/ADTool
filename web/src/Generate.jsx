@@ -29,7 +29,7 @@ export function GenerateBar({ settings, models, usage, recipe, boxes, busy, prob
             <div key={m.id} className={`choice ${m.id === settings.model ? 'chosen' : ''}`}>
               <button type="button" disabled={!m.connected} aria-pressed={m.id === settings.model} onClick={() => { onChange({ model: m.id }); done(); }}>
                 <i className={m.connected ? 'on' : ''} />
-                <span><b>{m.label}</b><small>{m.connected ? 'Connected, your key' : 'Not connected'}</small></span>
+                <span><b>{m.label}</b><small>{m.connected ? 'Connected, your key' : m.service ? `Needs an ${m.service} key` : 'Not connected'}</small></span>
                 {m.id === settings.model && m.connected && <Icon name="check" size={17} weight={2.4} />}
               </button>
               {!m.connected && <button type="button" className="connect" onClick={() => { done(); onConnect(); }}>Connect</button>}
@@ -38,7 +38,7 @@ export function GenerateBar({ settings, models, usage, recipe, boxes, busy, prob
         </Pick>
         <Pick label="Images" shown={plural(settings.count)} options={COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
         <Pick label="Shape" shown={settings.shape} options={SHAPES} value={settings.shape} onPick={(shape) => onChange({ shape })} />
-        <Pick label="Size" shown={settings.size} options={SIZES} value={settings.size} onPick={(size) => onChange({ size })} />
+        <Pick label="Size" shown={settings.size} options={model?.sizes ?? SIZES} value={settings.size} onPick={(size) => onChange({ size })} />
         <button type="button" className="accent" disabled={!boxes || busy} onClick={model?.connected ? onGenerate : onConnect}>
           {boxes ? <>Generate<i>{boxes}</i></> : 'Add something first'}
         </button>

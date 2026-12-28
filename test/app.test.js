@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { saveKey } from '../src/keys.js';
 import * as google from '../src/models/google.js';
 import * as openai from '../src/models/openai.js';
+import { models as openrouter } from '../src/models/openrouter.js';
 import { openStore } from '../src/projects.js';
 import { loadReference } from '../src/references.js';
 import { openRuns } from '../src/runs.js';
@@ -205,7 +206,7 @@ test('Google gets the prompt, references and shape, and errors never show the ke
   assert.deepEqual(sent.body.response_format, { type: 'image', aspect_ratio: '3:4', image_size: '1K' });
 
   const refuse = async () => Response.json({ error: { message: 'API key not valid' } }, { status: 400 });
-  for (const model of [google, openai]) {
+  for (const model of [google, openai, openrouter[0]]) {
     await assert.rejects(model.checkKey('secret', { fetch: refuse }), (err) => /did not accept that key/.test(err.message) && !/secret/.test(err.message));
   }
 });
@@ -226,6 +227,23 @@ test('OpenAI gets references as edits, and the cost comes from the tokens it rep
   assert.match(sent[0].body.images[0].image_url, /^data:image\/png;base64,/);
   assert.match(sent[1].url, /images\/generations$/);
   assert.equal('images' in sent[1].body, false);
+});
+
+test('OpenRouter gets the model, shape and references, and reports the cost', async () => {
+  let sent;
+  const fetch = async (url, options) => {
+    sent = { url, body: JSON.parse(options.body) };
+    return Response.json({ data: [{ b64_json: PNG.toString('base64') }], usage: { cost: 0.02 } });
+  };
+  const flux = openrouter.find((m) => m.id === 'flux');
+  const { bytes, cost } = await flux.makeImage({ prompt: 'A lily', references: [{ type: 'image/png', bytes: PNG }], shape: '3:4', size: '2K' }, 'k', { fetch });
+  assert.deepEqual(bytes, PNG);
+  assert.equal(cost, 0.02);
+  assert.match(sent.url, /\/api\/v1\/images$/);
+  assert.equal(sent.body.model, 'black-forest-labs/flux-3-1-image');
+  assert.equal(sent.body.resolution, '2K');
+  assert.equal(sent.body.aspect_ratio, '3:4');
+  assert.match(sent.body.input_references[0].image_url.url, /^data:image\/png;base64,/);
 });
 
 test('a run makes images, keeps its recipe and counts the cost', async () => {

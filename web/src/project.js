@@ -206,6 +206,9 @@ export function restore(now, before) {
   return { ...now, searches: [back], boxes: before.boxes };
 }
 
+/** Puts the canvas back as it was when a run was made. */
+export const bringBack = (p, { boxes, model, shape, size, images }) => ({ ...p, boxes, settings: { ...p.settings, model, shape, size, count: images.length } });
+
 /** The boxes that would be used: all with something in them. */
 export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
 
@@ -257,7 +260,7 @@ export function recipeOf(p, most) {
     guide.push(`Image ${first + i}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
   });
   return {
-    note,
+    note, boxes,
     prompt: [note || (styles.length ? 'Make a new image in this style.' : (singles.length ? 'Make a new image inspired by the references.' : 'Make a finished image from the sketch.')), guide.join('\n')].filter(Boolean).join('\n\n'),
     // A sketch goes as its drawing. It becomes a picture when the images are made.
     references: [...picked.flatMap(({ images }) => images), ...sketches.map(({ id, ink, picture }) => ({ id, ink, picture }))],
