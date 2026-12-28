@@ -31,7 +31,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   const [credits, setCredits] = useState(null);
   const [status, setStatus] = useState({}); // search id: { busy }, { museums } while only those are awaited, or { error }
   const [preview, setPreview] = useState(null); // { found: from a search, images, index }
-  const [shelf, setShelf] = useState(false); // the Library, over the search panel
+  const [shelf, setShelf] = useState(false); // the Library, in place of the search
   const [past, setPast] = useState([]);
   const [scale, setScale] = useState(() => Number(localStorage.getItem(SCALE)) || 1);
   const [widths, setWidths] = useState(() => JSON.parse(localStorage.getItem(WIDTHS)) ?? {}); // percent of the window
@@ -186,6 +186,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     }
     setProblem(trouble ?? '');
     if (trouble) return;
+    beforeShelf.current = null;
     setOpen(MAKING);
   }
   // The same request again, however the canvas has changed since.
@@ -210,6 +211,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
 
   const made = runs.length > 0;
   const last = useRef(null); // the panel opened most recently
+  const beforeShelf = useRef(null); // the open panels before the Library, if it opened its own
   const show = (panel, next) => {
     if (next[panel]) last.current = panel;
     setOpen(next);
@@ -219,6 +221,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     made, open, rail, last: last.current,
     toggle: (panel) => {
       if (panel === 'search') setShelf(false);
+      beforeShelf.current = null;
       show(panel, togglePanel(open, panel, last.current));
     },
     fill: (panel) => show(panel, fillPanel(open, panel)),
@@ -229,20 +232,33 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     localStorage.setItem(WIDTHS, JSON.stringify(next));
   };
 
+  const leaveShelf = () => {
+    setShelf(false);
+    beforeShelf.current = null;
+  };
   // The Add strip's Search goes to the one search box.
   const box = useRef(null);
   const findMore = () => {
-    setShelf(false);
+    leaveShelf();
     if (!open.search) panels.toggle('search');
     setTimeout(() => box.current?.select(), 120);
   };
 
+  // Closing the Library puts the panels back as they were before it.
+  const closeLibrary = () => {
+    if (beforeShelf.current) setOpen(beforeShelf.current);
+    leaveShelf();
+  };
   const openLibrary = () => {
-    if (!open.search) panels.toggle('search');
-    setShelf(!shelf || !open.search);
+    if (shelf && open.search) return closeLibrary();
+    if (!open.search) {
+      panels.toggle('search');
+      beforeShelf.current = open;
+    }
+    return setShelf(true);
   };
   const findLikeGroup = (group) => {
-    setShelf(false);
+    leaveShelf();
     change((p) => searchLikeGroup(p, group));
     if (!open.search) panels.toggle('search');
   };
@@ -260,7 +276,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     >
       <SearchPanel
         project={project} left={left} spare={!(left > 0) && models.some((m) => m.id === 'serper' && m.connected)} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
-        shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={() => setShelf(false)} />}
+        shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={closeLibrary} />}
         change={change} update={update} onRun={run} onUndo={undo}
         onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
         locked={lockedSources(models, search.like)} onConnect={onConnect}

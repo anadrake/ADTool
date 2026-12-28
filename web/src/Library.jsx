@@ -57,7 +57,7 @@ export function SaveButton({ box, className = '', size = 16 }) {
   );
 }
 
-/** The Library over the search panel. A click or a drag puts something on the canvas, and a project opens. */
+/** The Library, in place of the search. A click or a drag puts something on the canvas, and a project opens. */
 export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...rest }) {
   const library = useContext(LibraryContext);
   const [tab, setTab] = useState('all');
@@ -147,17 +147,20 @@ function Make({ kind, onSave, onBack, onClose, ...rest }) {
 /** The tabs and what is on them. `without` leaves out a kind that is shown elsewhere on the screen. */
 export function Shelves({ tab, onTab, current, without, onPick, onOpenProject }) {
   const library = useContext(LibraryContext);
-  const [projects, setProjects] = useState([]);
+  const [projects, setProjects] = useState(null); // null while they load
   const [gone, setGone] = useState(null);
   const kinds = KINDS.filter((k) => k.id !== without);
   useEffect(() => {
-    if (without !== 'projects') api.listProjects().then(setProjects, () => {});
+    if (without !== 'projects') api.listProjects().then(setProjects, () => setProjects([]));
   }, [without]);
   const remove = (item) => {
     library.remove(item);
     setGone(item);
   };
-  const saved = (kind) => library.items.filter((i) => kindOf(i.box) === kind);
+  const inKind = (kind) => (kind === 'projects' ? projects ?? [] : library.items.filter((i) => kindOf(i.box) === kind));
+  // All shows only what has something in it. What a tab is for is said on the tab itself.
+  const shown = kinds.filter((k) => (tab === 'all' ? inKind(k.id).length : tab === k.id));
+  const loading = without !== 'projects' && !projects;
 
   return (
     <>
@@ -166,8 +169,9 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
         {[{ id: 'all', label: 'All' }, ...kinds].map((k) => <button key={k.id} type="button" aria-pressed={tab === k.id} onClick={() => onTab(k.id)}>{k.label}</button>)}
       </div>
       <div className="shelves">
-        {kinds.filter((k) => tab === 'all' || tab === k.id).map((kind) => {
-          const all = kind.id === 'projects' ? projects : saved(kind.id);
+        {!shown.length && !loading && <p className="nothing">Nothing saved yet. Save anything on the canvas with the bookmark in its corner.</p>}
+        {shown.map((kind) => {
+          const all = inKind(kind.id);
           const some = tab === 'all' ? all.slice(0, kind.first) : all;
           return (
             <section key={kind.id} aria-label={kind.label}>
@@ -177,7 +181,7 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
                   {all.length > some.length && <button type="button" onClick={() => onTab(kind.id)}>View All</button>}
                 </header>
               )}
-              {!all.length && <p className="nothing">{kind.empty}</p>}
+              {!all.length && !(kind.id === 'projects' && loading) && <p className="nothing">{kind.empty}</p>}
               <Shelf kind={kind.id}>
                 {some.map((x) => (kind.id === 'projects'
                   ? <ProjectCard key={x.id} project={x} here={x.id === current} onOpen={() => onOpenProject(x.id)} />

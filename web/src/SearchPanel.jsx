@@ -14,7 +14,7 @@ export function SearchPanel(props) {
   const folded = !panels.open.search;
   return (
     <div className="pane is-search">
-      <section className="searches" aria-label="Search" inert={folded}>
+      <section className="searches" aria-label={shelf ? 'Library' : 'Search'} data-shelf={shelf ? '' : undefined} inert={folded}>
         <header>
           <h2>Search</h2>
           <PanelButton panel="search" panels={panels} />
