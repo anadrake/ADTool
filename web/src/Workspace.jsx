@@ -244,9 +244,9 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     setTimeout(() => box.current?.select(), 120);
   };
 
-  // Closing the Library puts the panels back as they were before it.
+  // Closing the Library always folds the panel it was in. If it took the place of another panel, that one comes back.
   const closeLibrary = () => {
-    if (beforeShelf.current) setOpen(beforeShelf.current);
+    setOpen(beforeShelf.current ?? togglePanel(open, 'search', last.current));
     leaveShelf();
   };
   const openLibrary = () => {

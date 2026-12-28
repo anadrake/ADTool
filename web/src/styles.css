@@ -536,6 +536,8 @@ button.quiet:disabled { opacity: .5; }
 /* It takes the whole panel. The search stays as it was behind it, out of sight. */
 .searches > :is(header, article, .summary) { transition: opacity .24s .06s, visibility 0s; }
 .searches[data-shelf] > :is(header, article, .summary) { opacity: 0; visibility: hidden; transition: opacity .14s, visibility 0s .14s; }
+/* When the Library closes, the panel folds, and the search under it doesn't come up meanwhile. */
+.searches[inert]:not([data-shelf]) > :is(header, article) { transition: opacity 0s .5s, visibility 0s .5s; }
 .searches > .library > header { height: 72px; margin: 0; padding-bottom: 2px; }
 .searches > .library > header h2 { font-size: 22px; line-height: 1.4; }
 .library > header { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
