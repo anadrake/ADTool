@@ -92,26 +92,28 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
               </button>
             ))}
           </div>
-          {way === 'images' ? (
-            <label className="bar drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-              <span>Drop images here to use as references</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => upload(e.target.files)} />
-              <span className="accent">Choose Images</span>
-            </label>
-          ) : (
-            <form className="bar" onSubmit={submit}>
-              {way === 'search' && <ImageSearchButton onClick={() => setByImage(true)} />}
-              <input
-                key={way}
-                autoFocus
-                value={text}
-                aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                placeholder={way === 'search' ? "Or describe what you're looking for" : 'Describe the image you want'}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
-            </form>
-          )}
+          {/* The bar stays, and what is in it is made again for every tile, so it always comes in the same way. */}
+          <div className="bar">
+            {way === 'images' ? (
+              <label key={way} className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
+                <span>Drop images here to use as references</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => upload(e.target.files)} />
+                <span className="accent">Choose Images</span>
+              </label>
+            ) : (
+              <form key={way} onSubmit={submit}>
+                {way === 'search' && <ImageSearchButton onClick={() => setByImage(true)} />}
+                <input
+                  autoFocus
+                  value={text}
+                  aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
+                  placeholder={way === 'search' ? "Or describe what you're looking for" : 'Describe the image you want'}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
+              </form>
+            )}
+          </div>
           <DemoNote onTry={(query) => onBegin(name || query, { query })} />
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
           {(projects.length > 0 || saved) && (
