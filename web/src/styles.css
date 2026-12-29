@@ -891,7 +891,7 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 /* On the canvas screens these are solid grey or white, so they darken. */
 :where([data-look=light]:has(> .nav)) :is(.round, .panel-button, .shut-tab, .choose, button.quiet) { --over: var(--over-flat); }
 :is(.tabs, .picker-tabs) [aria-pressed=true] { --over: var(--over-white); }
-:is(.tab, .folded, .make > button, .choice > button:first-child, .ways b, .title b) { --over: transparent !important; }
+:is(.tab, .folded, .make > button, .others button, .choice > button:first-child, .ways b, .title b) { --over: transparent !important; }
 .nav li:hover, .choice:has(> button:first-child:is(:hover, :focus-visible)) { --tint: var(--over-flat); }
 :is(.nav li, .choice, .ways b, .title b) { transition: var(--inking); }
 .card { background-image: linear-gradient(var(--tint), var(--tint)), var(--shine) !important; }
