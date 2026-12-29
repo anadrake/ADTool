@@ -8,7 +8,7 @@ import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
   { id: 'prompt', label: 'Prompt', hint: 'Describe an image', icon: 'prompt', word: 'Describe' },
-  { id: 'search', label: 'Search', hint: 'Find references', icon: 'search', word: 'Discover' },
+  { id: 'search', label: 'Search', hint: 'Find inspiration', icon: 'search', word: 'Discover' },
   { id: 'blank', label: 'Blank', hint: 'Explore on an empty canvas', icon: 'blank', word: 'Begin' },
 ];
 const PAGE = 60; // projects shown before See More
@@ -149,7 +149,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
                 <input
                   ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? "Or describe what you're looking for" : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
+                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? 'Find reference images to describe your idea' : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
