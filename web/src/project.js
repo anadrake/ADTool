@@ -229,6 +229,19 @@ export const addPrompt = (p, text = '', at) => addBox(p, { name: 'Prompt', text 
 export function addOwnImages(p, images, { to, at } = {}) {
   return images.reduce((next, image, i) => putImage(next, image, { to, at: at && { x: at.x + i * 24, y: at.y + i * 24 } }), p);
 }
+/** Files added to a prompt: each stands beside it, where there is room. */
+export const addToPrompt = (p, images, id) => images.reduce((next, image) => putImage(next, image, { at: besidePrompt(next, id, image) }), p);
+export function besidePrompt(p, id, image) {
+  const prompt = p.boxes.find((b) => b.id === id);
+  const box = { images: [image] };
+  const others = p.boxes.filter((b) => !(b.images?.length === 1 && b.images[0].id === image.id));
+  const right = widthOf(prompt) + GAP;
+  const under = heightOf(prompt) + GAP;
+  const next = IMAGE_WIDTH + GAP;
+  const spots = [[right, 0], [right + next, 0], [0, under], [next, under], [right, heightOf(box) + GAP], [right + next, heightOf(box) + GAP], [-next, 0]];
+  const free = spots.map(([x, y]) => ({ x: prompt.x + x, y: prompt.y + y })).find((at) => !others.some((b) => touches(b, { ...box, ...at })));
+  return free ?? freeSpot(others, box);
+}
 /** There is one palette on a canvas, for the whole picture. */
 export const addPalette = (p, at) => (paletteOf(p) ? p : addBox(p, { name: 'Color Palette', colors: [] }, at));
 export const addSketch = (p, at) => addBox(p, { name: 'Sketch', ink: '', follow: 'loosely' }, at);
@@ -260,7 +273,7 @@ function addBox(p, box, at) {
 
 /** Roughly how large a box is drawn, for finding room beside it. */
 export const widthOf = (box) => (isPalette(box) ? PALETTE_WIDTH : box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
-export const heightOf = (box) => (isPalette(box) ? 184 : isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
+export const heightOf = (box) => (isPalette(box) ? 184 : isSketch(box) ? 330 : !box.images ? 214 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
 
 const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
 

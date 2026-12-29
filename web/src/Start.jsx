@@ -4,7 +4,8 @@ import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
 import { isCalm, Presence, useGlide } from './motion.jsx';
-import { MEDIA } from './video.js';
+import { isFilm } from './project.js';
+import { fitting, mediaFor } from './video.js';
 import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
@@ -17,11 +18,13 @@ const PAGE = 60; // projects shown before See More
 export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const [make, setMake] = useState('image');
   const video = make === 'video';
+  const media = video ? 'images or videos' : 'images';
   const onBegin = (how) => start({ make, ...how });
   const [way, setWay] = useState('search');
   const [before, setBefore] = useState(''); // the way that was open until now, so its word can leave
   const [text, setText] = useState('');
-  const [images, setImages] = useState([]); // added to the prompt
+  const [taken, setImages] = useState([]); // added to the prompt
+  const images = video ? taken : taken.filter((i) => !isFilm(i)); // videos wait for a video prompt
   const [adding, setAdding] = useState(0); // images on their way
   const [problem, setProblem] = useState('');
   const [projects, setProjects] = useState([]);
@@ -84,11 +87,17 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
 
   async function add(chosen) {
     if (!chosen.length) return;
-    const count = chosen.length;
     setProblem('');
+    let fit;
+    try {
+      fit = fitting(chosen, make);
+    } catch (err) {
+      return setProblem(err.message);
+    }
+    const count = fit.length;
     setAdding((n) => n + count);
     try {
-      const added = await addFiles(chosen);
+      const added = await addFiles(fit);
       setImages((now) => [...new Map([...now, ...added].map((i) => [i.id, i])).values()]);
     } catch (err) {
       setProblem(err.message);
@@ -140,10 +149,10 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
               <form key={way} onSubmit={submit} onPaste={take}>
                 {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
                   <>
-                    <button type="button" className="round by-image" aria-label="Add images" title="Add images to your prompt, or drop them here" onClick={() => files.current.click()}><Icon name="addImage" size={21} /></button>
-                    <input ref={files} type="file" hidden accept={MEDIA} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+                    <button type="button" className="round by-image" aria-label={`Add ${media}`} title={`Add ${media} to your prompt, or drop them here`} onClick={() => files.current.click()}><Icon name="plus" size={20} weight={2} /></button>
+                    <input ref={files} type="file" hidden accept={mediaFor(make)} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
                     {(images.length > 0 || adding > 0) && (
-                      <ul className="taken" aria-label="Images in your prompt">
+                      <ul className="taken" aria-label="Added to your prompt">
                         {images.map((image) => (
                           <li key={image.id}>
                             <img src={image.thumbUrl} alt={image.title} title={image.title} />
@@ -158,7 +167,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
                 <input
                   ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
+                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>

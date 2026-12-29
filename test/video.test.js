@@ -9,7 +9,8 @@ import { openStore } from '../src/projects.js';
 import { openRuns } from '../src/runs.js';
 import { searchImages } from '../src/search/index.js';
 import { openSite } from '../src/site.js';
-import { addPrompt, bringBack, makeOf, newProject, putImage, recipeOf, searchOf, setKind, setMake, startSearch, toggleUse } from '../web/src/project.js';
+import { fitting } from '../web/src/video.js';
+import { addPrompt, addToPrompt, bringBack, heightOf, makeOf, newProject, putImage, recipeOf, searchOf, setKind, setMake, startSearch, toggleUse, widthOf } from '../web/src/project.js';
 
 const MP4 = Buffer.from('\0\0\0\x18ftypisom and the rest', 'latin1');
 const PNG = Buffer.from('\x89PNG and the rest', 'latin1');
@@ -133,4 +134,21 @@ test('film archives answer with a file, a still from the same moment, and only f
   assert.deepEqual([results[0].video, results[0].from, results[0].thumbUrl.slice(-6)], ['https://archive.org/download/film/a%20big.mp4', 20, '20.jpg']);
   assert.equal(results[1].video, 'https://u/480.webm');
   for (const provider of ['pexels', 'serpapi-videos']) await assert.rejects(searchImages({ query: 'dance', provider }, { env: {} }), { status: 403 });
+});
+
+test('what is added to a prompt stands beside it, clear of the other boxes', () => {
+  let p = addPrompt(newProject());
+  const [prompt] = p.boxes;
+  const own = (n) => ({ id: `file:/files/${n}.png`, title: `${n}`, thumbUrl: 'x', imageUrl: 'x' });
+  p = addToPrompt(p, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(own), prompt.id);
+  assert.equal(p.boxes.length, 10);
+  assert.deepEqual([p.boxes[1].x > prompt.x + 300, p.boxes[1].y], [true, prompt.y]);
+  for (const a of p.boxes) for (const b of p.boxes) if (a !== b) assert.ok(a.x + widthOf(a) <= b.x || b.x + widthOf(b) <= a.x || a.y + heightOf(a) <= b.y || b.y + heightOf(b) <= a.y);
+});
+
+test('an image prompt takes images, a video prompt takes both', () => {
+  const files = [{ type: 'image/png' }, { type: 'video/mp4' }, { type: 'text/plain' }];
+  assert.equal(fitting(files, 'image').length, 1);
+  assert.equal(fitting(files, 'video').length, 2);
+  assert.throws(() => fitting(files.slice(1), 'image'), /images only/);
 });

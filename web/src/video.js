@@ -4,6 +4,13 @@ import { ask } from './ask.js';
 /** What the file pickers take. */
 export const PICTURES = 'image/jpeg,image/png,image/webp';
 export const MEDIA = `${PICTURES},video/mp4,video/webm,video/quicktime`;
+/** What fits a prompt: images for an image, images and videos for a video. */
+export const mediaFor = (make) => (make === 'video' ? MEDIA : PICTURES);
+export function fitting(files, make) {
+  const fit = [...files].filter((f) => f.type.startsWith('image/') || (make === 'video' && f.type.startsWith('video/')));
+  if (!fit.length && files.length) throw new Error(make === 'video' ? 'Add images or videos here' : 'An image prompt takes images only. Switch to video to add videos');
+  return fit;
+}
 
 /** Google takes at most 3 seconds of a moving reference. */
 export const CLIP = 3;

@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewport } from '@xyflow/react';
 import { addFiles, LIKE_HINT } from './api.js';
-import { addOwnImages, addPalette, addPrompt, addSketch, editBox, heightOf, isFilm, isGroup, isPalette, isSketch, paletteOf, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
+import { addOwnImages, addPalette, addPrompt, addSketch, addToPrompt, editBox, heightOf, isFilm, isGroup, isPalette, isSketch, paletteOf, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
 import { Picker, Strips } from './Palette.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
-import { MEDIA, PICTURES } from './video.js';
+import { fitting, MEDIA, mediaFor, PICTURES } from './video.js';
 import { OutputMenu } from './Video.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
@@ -29,7 +29,9 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
   open.current = onPreview;
   const more = useRef(onMoreLike);
   more.current = onMoreLike;
-  const actions = useMemo(() => ({ change, update, onPreview: (...args) => open.current(...args), onMoreLike: (box) => more.current(box) }), [change, update]);
+  const adder = useRef(null);
+  adder.current = addPictures;
+  const actions = useMemo(() => ({ change, update, onAdd: (...args) => adder.current(...args), onPreview: (...args) => open.current(...args), onMoreLike: (box) => more.current(box) }), [change, update]);
 
   // The project holds the boxes. React Flow keeps its own copy, so dragging stays smooth.
   useLayoutEffect(() => {
@@ -124,12 +126,13 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
     return setTimeout(() => openMenu(palette.id), smooth.duration + 60);
   }
 
-  async function addPictures(files, place) {
+  /** `prompt` is the prompt box they were added to. They stand beside it. */
+  async function addPictures(files, { prompt, ...place } = {}) {
     if (!files.length) return;
     setProblem('');
     try {
-      const images = await addFiles(files);
-      change((p) => addOwnImages(p, images, place));
+      const images = await addFiles(prompt ? fitting(files, make) : files);
+      change((p) => (p.boxes.some((b) => b.id === prompt) ? addToPrompt(p, images, prompt) : addOwnImages(p, images, place)));
     } catch (err) {
       setProblem(err.message);
     }
@@ -137,8 +140,8 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
 
   // The box that would take an image dropped here lights up.
   const target = useRef(null);
-  const aim = (x, y, not) => {
-    const box = document.elementsFromPoint(x, y).map((el) => el.closest?.('.box.images')).find((el) => el && !not(el.dataset.id));
+  const aim = (x, y, not, kinds = '.box.images') => {
+    const box = document.elementsFromPoint(x, y).map((el) => el.closest?.(kinds)).find((el) => el && !not(el.dataset.id));
     if (box !== target.current) {
       target.current?.classList.remove('over');
       box?.classList.add('over');
@@ -146,20 +149,22 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
     }
   };
   const land = () => {
-    const id = target.current?.dataset.id;
+    const box = target.current;
     aim(-1, -1);
-    return id;
+    return box?.dataset.id;
   };
 
   function drop(e) {
     e.preventDefault();
+    const prompt = target.current?.matches('.prompt') && target.current.dataset.id;
     const to = land();
     const { x, y } = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     const kept = carriedBox(e);
     if (kept) return change((p) => placeBox(p, kept, { x: Math.round(x - widthOf(kept) / 2), y: Math.round(y - 60) }));
     const image = carried(e);
-    const place = to ? { to } : { at: { x: Math.round(x - widthOf({ images: [1] }) / 2), y: Math.round(y - 80) } };
+    const place = prompt ? { prompt } : to ? { to } : { at: { x: Math.round(x - widthOf({ images: [1] }) / 2), y: Math.round(y - 80) } };
     if (!image) return void addPictures(e.dataTransfer.files, place);
+    if (prompt) return make !== 'video' && isFilm(image) ? setProblem('An image prompt takes images only. Switch to video to add videos') : change((p) => addToPrompt(p, [image], prompt));
     // Letting go over its own group changes nothing.
     const under = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('.box.images')).find(Boolean);
     if (!to && under && cameFrom(e, under.dataset.id)) return undefined;
@@ -206,7 +211,7 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
   return (
     <section
       className="canvas" aria-label="Canvas" ref={stage} inert={folded}
-      onDragOver={(e) => { e.preventDefault(); aim(e.clientX, e.clientY, (id) => carriesBox(e) || cameFrom(e, id)); }} onDragLeave={(e) => !stage.current.contains(e.relatedTarget) && land()} onDrop={drop}
+      onDragOver={(e) => { e.preventDefault(); aim(e.clientX, e.clientY, (id) => carriesBox(e) || cameFrom(e, id), '.box.images, .box.prompt'); }} onDragLeave={(e) => !stage.current.contains(e.relatedTarget) && land()} onDrop={drop}
     >
       <UseMenu value={menu}><ReactFlow
         nodes={nodes} edges={[]} nodeTypes={nodeTypes} defaultViewport={viewport.current ?? HOME} colorMode="light" minZoom={0.25} maxZoom={2}
@@ -244,7 +249,7 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
   );
 }
 
-function Box({ data: { box, make, change, update, onPreview, onMoreLike } }) {
+function Box({ data: { box, make, change, update, onAdd, onPreview, onMoreLike } }) {
   const first = useFirst(box.id);
   const size = useGrow();
   const images = useGlide();
@@ -273,7 +278,16 @@ function Box({ data: { box, make, change, update, onPreview, onMoreLike } }) {
           {group && <button type="button" className="like nodrag" title={`For this whole group. ${LIKE_HINT}`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
         </>
       ) : palette ? <Palette box={box} change={change} update={update} /> : sketch ? <Sketch box={box} change={change} /> : (
-        <textarea className="nodrag nowheel" aria-label="Prompt" placeholder={`Describe the ${make} you want`} value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />
+        <div className="writing">
+          <textarea
+            className="nodrag nowheel" aria-label="Prompt" placeholder={`Describe the ${make} you want`} value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))}
+            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); onAdd([...e.clipboardData.files], { prompt: box.id }); } }}
+          />
+          <label className="round nodrag" title={`Add ${make === 'video' ? 'images or videos' : 'images'} to your prompt, or drop them here`}>
+            <Icon name="plus" size={16} weight={2.2} />
+            <input type="file" aria-label={`Add ${make === 'video' ? 'images or videos' : 'images'} to this prompt`} accept={mediaFor(make)} multiple onChange={(e) => { onAdd([...e.target.files], { prompt: box.id }); e.target.value = ''; }} />
+          </label>
+        </div>
       )}
     </section>
   );
