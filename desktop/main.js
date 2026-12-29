@@ -45,7 +45,9 @@ async function start() {
     try {
       const { status, headers, body } = await respond({ method: request.method, url: new URL(request.url), read: (max) => readAll(request.body, max), range: request.headers.get('range') });
       const whole = typeof body === 'string' || Buffer.isBuffer(body);
-      return new Response(whole ? body : Readable.toWeb(Readable.from(body)), { status, headers });
+      // Without its length, a video can't be wound to another moment.
+      const all = whole ? { ...headers, 'Content-Length': String(Buffer.byteLength(body)) } : headers;
+      return new Response(whole ? body : Readable.toWeb(Readable.from(body)), { status, headers: all });
     } finally {
       answering -= 1;
     }
