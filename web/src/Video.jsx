@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isAdded, isOnCanvas } from './project.js';
 import { Icon, useDismiss } from './ui.jsx';
 import { Presence } from './motion.jsx';
-import { CLIP, clock } from './video.js';
+import { CLIP, clock, drawStrip } from './video.js';
 
 const PART = 8; // seconds of a long video that play over and over
 
@@ -95,6 +95,108 @@ export function VideoPreview({ image, preview, project, onMove, onAdd, onFrom, o
         <button type="button" className="round" aria-label="Close" onClick={close}><Icon name="x" /></button>
       </footer>
     </dialog>
+  );
+}
+
+export const playOrPause = (video) => (video.paused ? video.play().catch(() => {}) : video.pause());
+
+/** Play, pause and a strip of the video's own frames to scrub through. It goes below the `video` it steers. */
+export function Timeline({ video, src }) {
+  const bar = useRef(null);
+  const strip = useRef(null);
+  const slider = useRef(null);
+  const time = useRef(null);
+  const held = useRef(null); // while the strip is held: whether the video was playing
+  const next = useRef(null); // where to go once the frame before it has arrived
+  const [playing, setPlaying] = useState(!video.paused);
+  const [muted, setMuted] = useState(video.muted);
+
+  const show = (at) => {
+    const length = video.duration || 0;
+    bar.current?.style.setProperty('--at', length ? at / length : 0);
+    if (!slider.current) return;
+    slider.current.max = length || 1;
+    slider.current.value = at;
+    slider.current.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
+    time.current.textContent = `${clock(at)} / ${clock(Math.round(length))}`;
+  };
+  useEffect(() => {
+    let frame;
+    const follow = () => {
+      if (held.current === null) show(video.currentTime);
+      if (!video.paused) frame = requestAnimationFrame(follow);
+    };
+    const state = () => {
+      // Holding the strip only stops the video for a moment.
+      if (held.current === null) setPlaying(!video.paused);
+      cancelAnimationFrame(frame);
+      follow();
+    };
+    const sound = () => setMuted(video.muted);
+    const arrived = () => {
+      if (next.current === null) {
+        if (held.current === null) show(video.currentTime);
+        return;
+      }
+      video.currentTime = next.current;
+      next.current = null;
+    };
+    const events = [['play', state], ['pause', state], ['loadedmetadata', state], ['seeked', arrived], ['volumechange', sound]];
+    events.forEach(([name, on]) => video.addEventListener(name, on));
+    state();
+    return () => {
+      cancelAnimationFrame(frame);
+      events.forEach(([name, on]) => video.removeEventListener(name, on));
+    };
+  }, [video]);
+  useEffect(() => {
+    const stop = new AbortController();
+    drawStrip(src, strip.current, stop.signal).catch(() => {}); // Without the frames it is still a timeline.
+    return () => stop.abort();
+  }, [src]);
+
+  const go = (to) => {
+    const at = Math.max(0, Math.min(to, video.duration || 0));
+    show(at);
+    if (video.seeking) next.current = at;
+    else video.currentTime = at;
+  };
+  const follow = (e) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    go(((e.clientX - left) / width) * (video.duration || 0));
+  };
+  const hold = (e) => {
+    if (e.button) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    held.current = !video.paused;
+    video.pause();
+    follow(e);
+  };
+  const release = () => {
+    if (held.current === null) return;
+    const wasPlaying = held.current;
+    held.current = null;
+    if (wasPlaying) video.play().catch(() => {});
+  };
+  const keys = (e) => {
+    const by = { ArrowLeft: -0.1, ArrowDown: -0.1, ArrowRight: 0.1, ArrowUp: 0.1 }[e.key];
+    if (e.key === ' ') playOrPause(video);
+    else if (by) go((next.current ?? video.currentTime) + by * (e.shiftKey ? 10 : 1));
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <div className="timeline" ref={bar}><div>
+      <button type="button" className="round" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={() => playOrPause(video)}><Icon name={playing ? 'pause' : 'play'} size={18} weight={2.2} /></button>
+      <div className="frames" onPointerDown={hold} onPointerMove={(e) => held.current !== null && follow(e)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+        <canvas ref={strip} aria-hidden="true" />
+        <i />
+        <input ref={slider} type="range" min="0" step="any" defaultValue="0" aria-label="Timeline" onInput={(e) => go(Number(e.currentTarget.value))} onKeyDown={keys} />
+      </div>
+      <time ref={time}>0:00</time>
+      <button type="button" className="round" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} title={muted ? 'Turn sound on' : 'Turn sound off'} onClick={() => { video.muted = !video.muted; }}><Icon name={muted ? 'muted' : 'sound'} size={18} /></button>
+      <button type="button" className="round" aria-label="Full screen" title="Full screen" onClick={() => (video.requestFullscreen ?? video.webkitEnterFullscreen)?.call(video)}><Icon name="expand" size={17} /></button>
+    </div></div>
   );
 }
 

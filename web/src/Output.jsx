@@ -5,7 +5,7 @@ import { useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
-import { Film } from './Video.jsx';
+import { Film, playOrPause, Timeline } from './Video.jsx';
 import { zip } from './zip.js';
 
 /**
@@ -118,6 +118,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   const wasWorking = useRef(image.status === 'working'); // then a video plays by itself when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
   const video = isVideo(run);
+  const [player, setPlayer] = useState(null);
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
   const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
@@ -131,7 +132,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   return (
     <div className="large" data-key={image.id}>
       <figure ref={marks.area} className={`${image.status} ${video ? 'is-video' : ''}`}>
-        {image.status === 'done' && video && <video src={image.url} poster={image.poster} controls loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} />}
+        {image.status === 'done' && video && <video ref={setPlayer} src={image.url} poster={image.poster} loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} onClick={(e) => playOrPause(e.currentTarget)} />}
         {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} style={{ aspectRatio: `auto ${ratio(run)}` }} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }} />}
@@ -149,6 +150,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
           </>
         )}
       </figure>
+      {image.status === 'done' && video && player && <Timeline video={player} src={image.url} />}
       <div className="made-with" hidden={image.status === 'working'}>
         {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
         <i />

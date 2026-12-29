@@ -59,6 +59,30 @@ export async function makeStill(src, at = 0.1) {
   }
 }
 
+/** Draws a row of the video's own frames, from start to end, until `signal` stops it. */
+export async function drawStrip(src, canvas, signal) {
+  const video = await openVideo(src, 0);
+  try {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (signal.aborted || !width || !Number.isFinite(video.duration)) return;
+    const sharp = Math.min(2, devicePixelRatio);
+    Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
+    const shape = Math.min(1.4, video.videoWidth / video.videoHeight);
+    const count = Math.max(3, Math.min(14, Math.round(width / height / shape)));
+    const each = canvas.width / count;
+    const by = Math.max(each / video.videoWidth, canvas.height / video.videoHeight);
+    const [w, h] = [each / by, canvas.height / by]; // the middle part of a frame that fills its place
+    for (let i = 0; i < count && !signal.aborted; i += 1) {
+      const seeked = event(video, 'seeked');
+      video.currentTime = ((i + 0.5) / count) * video.duration;
+      await seeked;
+      canvas.getContext('2d').drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, i * each, 0, each, canvas.height);
+    }
+  } finally {
+    close(video);
+  }
+}
+
 const RECORDINGS = ['video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
 /** Stores the few seconds of a video that a model may see. This takes as long as they last. */
 export async function cutClip({ video: whole, clip, from = 0, duration }) {
