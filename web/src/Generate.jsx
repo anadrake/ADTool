@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CreditNote, dollars, isOut, leftText } from './Credit.jsx';
+import { Balance, CreditNote, dollars, isOut, leftText } from './Credit.jsx';
 import { Presence, useRegroup } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
@@ -13,7 +13,7 @@ const VIDEO_COUNTS = [1, 2, 4];
 const counted = (thing) => (n) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 /** The bar at the bottom of the canvas. */
-export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy, problem, onChange, onConnect, onGenerate }) {
+export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy, problem, onChange, onConnect, onUsage, onGenerate }) {
   const model = models.find((m) => m.id === settings.model);
   const video = make === 'video';
   const plural = counted(video ? 'video' : 'image');
@@ -21,7 +21,7 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
   const cost = model?.costs ? model.costs[settings.size] * (video ? settings.seconds : 1) * settings.count : null;
   const creditOf = (m) => (m?.connected ? usage?.credit?.[m.account] : undefined);
   const credit = creditOf(model);
-  const low = isOut(credit) || (Number.isFinite(credit?.left) && (credit.left < cost || credit.left < credit.total * 0.1));
+  const low = isOut(credit) || (Number.isFinite(credit?.left) && (credit.left < cost || credit.left < 1));
   // Another way to go on when this one is out of credit.
   const other = models.find((m) => m.connected && m.account !== model?.account && !isOut(creditOf(m)));
   return (
@@ -35,9 +35,9 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
       <div className="controls" role="group" aria-label="Generate" ref={useRegroup()}>
         <Pick
           label="Model" wide
-          shown={<span><b>{model?.label ?? 'Model'}</b><small className={low ? 'close' : ''} title={usage ? `${dollars(usage.spent)} spent this month${credit?.live === false && credit.left !== null ? '. What is left is an estimate' : ''}` : undefined}>{!usage ? ' ' : isOut(credit) ? 'Out of credits' : leftText(credit) ? <>{leftText({ left: credit.left }).replace('left', '')}{credit.total > 0 && <i className="roomy">of {dollars(credit.total)} </i>}left</> : `${dollars(usage.spent)} this month`}</small></span>}
+          shown={<span><b>{model?.label ?? 'Model'}</b><small className={low ? 'close' : ''} title={usage ? `This app spent ${dollars(usage.spent)} this month${credit?.live === false && credit.left !== null ? '. What is left is an estimate' : ''}` : undefined}>{!usage ? ' ' : isOut(credit) ? 'Out of credits' : leftText(credit) || (credit ? 'Set credit left' : 'Not connected')}</small></span>}
         >
-          {(done) => models.map((m) => (
+          {(done) => <>{credit && !credit.live && credit.left === null && <div className="model"><Balance account={model.account} credit={credit} onUsage={onUsage} startOpen /></div>}{models.map((m) => (
             <div key={m.id} className={`choice ${m.id === settings.model ? 'chosen' : ''}`}>
               <button type="button" disabled={!m.connected} aria-pressed={m.id === settings.model} onClick={() => { onChange({ model: m.id }); done(); }}>
                 <i className={m.connected ? 'on' : ''} />
@@ -47,6 +47,7 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
               {!m.connected && <button type="button" className="connect" onClick={() => { done(); onConnect(); }}>Connect</button>}
             </div>
           ))}
+</>}
         </Pick>
         <Pick label={video ? 'Videos' : 'Images'} shown={cost ? <span><b>{plural(settings.count)}</b><small><i className="roomy">About </i>{dollars(cost)}</small></span> : plural(settings.count)} options={video ? VIDEO_COUNTS : COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
         {video && <Pick label="Length" shown={inSeconds(settings.seconds)} options={model?.lengths ?? [5]} name={inSeconds} value={settings.seconds} onPick={(seconds) => onChange({ seconds })} />}

@@ -723,14 +723,12 @@ button.quiet:disabled { opacity: .5; }
 .model .balance :is(.refill, button) { height: 36px; padding: 0 14px; font-size: 14px; }
 .model .balance .refill { background-color: var(--main); color: var(--on-main); }
 .model .balance > div > button { background: var(--ct); }
-.meter { height: 4px; border-radius: 9px; background: var(--ct); overflow: hidden; }
-.model .meter, .model .meter i { width: 100%; height: 4px; border-radius: 9px; background: var(--ct); }
-.model .meter i { background: var(--accent); transition: width .6s var(--smooth); }
 .balance form { align-items: center; }
-.balance form > span { flex: none; }
 .balance label { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--ct); }
 .balance label input { width: 100%; min-width: 0; padding: 0; background: none !important; }
 
+.pick .model { margin-bottom: 8px; }
+.balance label { background: rgb(128 120 145 / .2) !important; }
 .refill { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--main); color: var(--on-main); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .note.out { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: 100%; padding: 10px 12px 10px 18px; }
 .note.out > span { flex: 1 1 190px; max-width: 440px; line-height: 1.35; }

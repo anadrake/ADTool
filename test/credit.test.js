@@ -55,11 +55,11 @@ test('images and videos count down from one balance, until the service says it i
   };
   const film = { shape: '16:9', size: '720p', seconds: 5 };
   assert.equal((await runs.getUsage()).credit.google.left, null);
-  await runs.setCredit('google', { left: 1, total: 10 });
+  await runs.setCredit('google', { left: 1 });
   await make('still');
   await make('film', film);
   const { google: now } = (await open().getUsage()).credit;
-  assert.deepEqual([now.left, now.total, now.out, now.live], [0.25, 10, false, false]);
+  assert.deepEqual([now.left, now.out, now.live], [0.25, false, false]);
 
   full = false;
   const failed = await make('film', film);
@@ -71,7 +71,7 @@ test('images and videos count down from one balance, until the service says it i
   full = true;
   await make('still');
   assert.equal((await runs.getUsage()).credit.google.out, false);
-  assert.equal((await runs.setCredit('google', { left: 25 })).credit.google.total, 25);
+  assert.equal((await runs.setCredit('google', { left: 25 })).credit.google.left, 25);
   await assert.rejects(runs.setCredit('google', { left: NaN }), { status: 400 });
   await assert.rejects(runs.setCredit('serper', { left: 1 }), { status: 404 });
 });
@@ -83,9 +83,9 @@ test('OpenRouter tells what is left when the key may see it', async () => {
     return (await openRuns(dir, openStore(dir), new Map(), { env: { OPENROUTER_API_KEY: 'k' }, fetch }).getUsage()).credit.openrouter;
   };
   const all = await usage({ credits: { total_credits: 10, total_usage: 7.5 } });
-  assert.deepEqual([all.left, all.total, all.live], [2.5, 10, true]);
+  assert.deepEqual([all.left, all.live], [2.5, true]);
   const own = await usage({ key: { limit: 5, limit_remaining: 1 } });
-  assert.deepEqual([own.left, own.total, own.live], [1, 5, true]);
+  assert.deepEqual([own.left, own.live], [1, true]);
   const none = await usage({ key: { limit: null, limit_remaining: null } });
   assert.deepEqual([none.left, none.live], [null, false]);
 });

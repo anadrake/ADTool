@@ -35,7 +35,7 @@ async function readOpenRouter(key, { fetch }) {
     return res.ok ? (await res.json()).data : null;
   };
   const all = await ask('credits');
-  if (Number.isFinite(all?.total_credits) && Number.isFinite(all.total_usage)) return { left: all.total_credits - all.total_usage, total: all.total_credits };
+  if (Number.isFinite(all?.total_credits) && Number.isFinite(all.total_usage)) return { left: all.total_credits - all.total_usage };
   const own = await ask('key'); // A key with its own spending limit does say how much of that is left.
-  return Number.isFinite(own?.limit) && Number.isFinite(own.limit_remaining) ? { left: own.limit_remaining, total: own.limit } : null;
+  return Number.isFinite(own?.limit_remaining) ? { left: own.limit_remaining } : null;
 }

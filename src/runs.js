@@ -19,7 +19,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   const runsFolder = join(folder, 'runs');
   const usagePath = join(folder, 'usage.json');
   const projects = new Map(); // project id: promise of its runs, newest first
-  // months: { '2026-12': dollars }, credit: { google: { left, total, out, capped } }
+  // months: { '2026-12': dollars }, credit: { google: { left, out, capped } }
   // Google and OpenAI don't tell an app what is left, so that is typed in once and counted down from here.
   let usage;
   const seen = new Map(); // account: what the service itself says, for those that do
@@ -91,8 +91,8 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     const connected = Object.entries(accounts).filter(([, a]) => !a.unit && env[a.envName]);
     const credit = await Promise.all(connected.map(async ([id, { label, page, read: ask, envName }]) => {
       const live = ask && await reread(id, () => ask(env[envName], { fetch }));
-      const { left = null, total = null, out = false, capped = false } = usage.credit?.[id] ?? {};
-      return [id, { label, page, left, total, out, capped, ...live, live: Boolean(live) }];
+      const { left = null, out = false, capped = false } = usage.credit?.[id] ?? {};
+      return [id, { label, page, left, out, capped, ...live, live: Boolean(live) }];
     }));
     return { spent: spent(), credit: Object.fromEntries(credit) };
   }
@@ -108,12 +108,11 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   }
 
   /** Sets what is left at a service, as its billing page says. Without an amount it is forgotten. */
-  async function setCredit(id, { left = null, total = null } = {}) {
+  async function setCredit(id, { left = null } = {}) {
     if (!Object.hasOwn(accounts, id) || accounts[id].unit) throw new SearchError('Unknown service', 404);
-    const fine = (n) => Number.isFinite(n) && n >= 0 && n <= 100_000;
-    if (left !== null && (!fine(left) || (total !== null && !fine(total)))) throw new SearchError('Type an amount in dollars, such as 10', 400);
+    if (left !== null && !(Number.isFinite(left) && left >= 0 && left <= 100_000)) throw new SearchError('Type an amount in dollars, such as 10', 400);
     await loadUsage();
-    (usage.credit ??= {})[id] = left === null ? {} : { left, total: Math.max(left, total ?? 0) };
+    (usage.credit ??= {})[id] = left === null ? {} : { left };
     await write(usagePath, usage);
     return getUsage();
   }

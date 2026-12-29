@@ -320,7 +320,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
         >
           <GenerateBar
             make={make} settings={settings} models={makers} usage={usage} recipe={recipe} boxes={inUse(project).length} busy={starting} problem={problem}
-            onChange={(change) => update((p) => ({ ...p, [make === 'video' ? 'video' : 'settings']: { ...settings, ...change } }))} onConnect={onConnect} onGenerate={generate}
+            onChange={(change) => update((p) => ({ ...p, [make === 'video' ? 'video' : 'settings']: { ...settings, ...change } }))} onConnect={onConnect} onUsage={onUsage} onGenerate={generate}
           />
         </Canvas>
         <aside className="strip-pane" aria-label="Canvas, folded" inert={open.canvas}><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>
