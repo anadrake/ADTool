@@ -43,6 +43,12 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
     return cache.get(key);
   }
 
+  /** What the start screen shows of a project: how many images it has made, and the newest. */
+  async function withResults(project) {
+    const made = (await runs.list(project.id).catch(() => [])).flatMap((r) => r.images).filter((i) => i.status === 'done');
+    return { ...project, made: made.length, results: made.slice(0, 3).map((i) => i.url) };
+  }
+
   /**
    * Answers one request with something that can be sent as JSON.
    * @param {{ method?: string, path: string, query?: URLSearchParams, read?: (max: number) => Promise<Buffer> }} request
@@ -61,7 +67,7 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
     };
 
     if (area === 'files' && sending) return store.addFile(await read(MAX_UPLOAD));
-    if (area === 'projects' && !id) return store.list();
+    if (area === 'projects' && !id) return Promise.all((await store.list()).map(withResults));
     if (area === 'projects') {
       if (sending) {
         const { action } = await json();

@@ -94,7 +94,7 @@ export function App() {
         {project ? (
           <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} onOpenProject={(id) => visit(`p/${id}`)} onHome={() => visit('')} />
         ) : !arriving && (
-          <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
+          <Start error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
         )}
         <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
       </div>

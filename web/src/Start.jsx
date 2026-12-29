@@ -1,32 +1,41 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
-import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
-import { Presence, Thumb, useGlide } from './motion.jsx';
-import { hide, Icon, useDismiss, useFirst, when } from './ui.jsx';
+import { isCalm, Presence, useGlide } from './motion.jsx';
+import { moveRibbon } from './ribbon.js';
+import ribbon from './ribbon.webp';
+import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
-  { id: 'prompt', label: 'Prompt', hint: 'Describe an image', icon: 'prompt' },
-  { id: 'search', label: 'Search', hint: 'Find references', icon: 'search' },
-  { id: 'images', label: 'Images', hint: 'Upload your own', icon: 'image' },
-  { id: 'blank', label: 'Blank', hint: 'Explore on an empty canvas', icon: 'blank' },
+  { id: 'prompt', label: 'Prompt', hint: 'Describe an image', icon: 'prompt', word: 'Describe' },
+  { id: 'search', label: 'Search', hint: 'Find references', icon: 'search', word: 'Discover' },
+  { id: 'blank', label: 'Blank', hint: 'Explore on an empty canvas', icon: 'blank', word: 'Begin' },
 ];
+const PAGE = 60; // projects shown before See More
 
-export function Start({ look, error, onBegin, onOpen, onDelete }) {
-  const [way, setWay] = useState('search');
+export function Start({ error, onBegin, onOpen, onDelete }) {
+  const [way, setWay] = useState('prompt');
+  const [before, setBefore] = useState(''); // the way that was open until now, so its word can leave
   const [text, setText] = useState('');
+  const [images, setImages] = useState([]); // added to the prompt
+  const [adding, setAdding] = useState(0); // images on their way
   const [problem, setProblem] = useState('');
   const [projects, setProjects] = useState([]);
+  const [many, setMany] = useState(PAGE);
   const [deleted, setDeleted] = useState(null);
   const [shelf, setShelf] = useState(''); // the Library's open tab, or '' for the projects
   const saved = useContext(LibraryContext).items.length > 0;
-  const [byImage, setByImage] = useState(false);
+  const [byImage, setByImage] = useState(null); // { file }, while searching by image
   const [choosing, setChoosing] = useState(false);
-  const canvas = useRef(null);
+  const page = useRef(null);
+  const files = useRef(null);
+  const list = useRef(null);
+  const input = useRef(null);
   const first = useFirst('start'); // coming back is quicker
+  const over = useFilesOver();
 
-  useEffect(() => moveBackground(canvas.current, look), [look]);
+  useEffect(() => moveRibbon(page.current), []);
   useEffect(() => {
     listProjects().then(setProjects, (err) => setProblem(err.message));
   }, []);
@@ -51,105 +60,168 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
     setDeleted(null);
   });
 
-  // Blank needs nothing more, so it opens at once.
   function choose(id) {
+    if (id === way) return;
     setProblem('');
-    if (id === 'blank') onBegin({});
-    else setWay(id);
+    setBefore(way);
+    setWay(id);
   }
 
+  const ready = way === 'blank' || Boolean(text.trim()) || (way === 'prompt' && images.length > 0);
   function submit(e) {
     e.preventDefault();
     const words = text.trim();
-    if (words) onBegin(way === 'search' ? { query: words } : { text: words });
+    if (way === 'blank') onBegin({});
+    else if (!ready || adding) input.current.focus();
+    else onBegin(way === 'search' ? { query: words } : { text: words, images });
   }
 
-  async function upload(files) {
-    if (!files.length) return;
+  async function add(chosen) {
+    if (!chosen.length) return;
+    const count = chosen.length;
+    setProblem('');
+    setAdding((n) => n + count);
     try {
-      onBegin({ images: await addFiles(files) });
+      const added = await addFiles(chosen);
+      setImages((now) => [...new Map([...now, ...added].map((i) => [i.id, i])).values()]);
     } catch (err) {
       setProblem(err.message);
     }
+    setAdding((n) => n - count);
+    input.current?.focus();
+  }
+  /** Files dropped anywhere go to the box that is open: a search looks for images like it, a prompt takes them along. */
+  function take(e) {
+    const dropped = [...(e.dataTransfer ?? e.clipboardData).files];
+    if (!dropped.length) return;
+    e.preventDefault();
+    if (way === 'search') return setByImage({ file: dropped.find((f) => f.type.startsWith('image/')) ?? dropped[0] });
+    if (way === 'blank') choose('prompt');
+    add(dropped);
+  }
+
+  function show(tab) {
+    setShelf(tab);
+    requestAnimationFrame(() => page.current.scrollTo({ top: list.current.offsetTop - 84, behavior: isCalm() ? 'auto' : 'smooth' }));
   }
 
   return (
-    <div className={`start ${first ? 'first' : ''}`}>
-      <canvas key={look} ref={canvas} aria-hidden="true" width="1440" height="900" />
+    <div className={`start ${first ? 'first' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
+      <div className="behind" aria-hidden="true">
+        {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
+      </div>
+      <img className="ribbon" src={ribbon} alt="" draggable={false} />
+      <div className="veil" />
       <main>
         <h1>I want to make <MakePicker open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>
           <div className="ways" role="group" aria-label="Start with">
             {WAYS.map((w) => (
-              <button key={w.id} type="button" aria-pressed={w.id === 'blank' ? undefined : way === w.id} onClick={() => choose(w.id)}>
-                <Icon name={w.icon} size={24} />
+              <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
+                <Icon name={w.icon} size={22} weight={2} />
                 <b>{w.label}</b>
                 <span>{w.hint}</span>
               </button>
             ))}
           </div>
-          {/* The bar stays, and what is in it is made again for every tile, so it always comes in the same way. */}
-          <div className="bar">
-            {way === 'images' ? (
-              <label key={way} className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }}>
-                <span>Drop images here to use as references</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => upload(e.target.files)} />
-                <span className="accent">Choose Images</span>
-              </label>
-            ) : (
-              <form key={way} onSubmit={submit}>
-                {way === 'search' && <ImageSearchButton onClick={() => setByImage(true)} />}
+          {/* What is in the bar is made again for every tile, so it always comes in the same way. */}
+          {way === 'blank' ? (
+            <form key="go" className="lets-go" onSubmit={submit}><button className="accent">Let’s Go</button></form>
+          ) : (
+            <div key="bar" className="bar" data-over={over ? '' : undefined}>
+              <form key={way} onSubmit={submit} onPaste={take}>
+                {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
+                  <>
+                    <button type="button" className="round by-image" aria-label="Add images" title="Add images to your prompt, or drop them here" onClick={() => files.current.click()}><Icon name="addImage" size={21} /></button>
+                    <input ref={files} type="file" hidden accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+                    {(images.length > 0 || adding > 0) && (
+                      <ul className="taken" aria-label="Images in your prompt">
+                        {images.map((image) => (
+                          <li key={image.id}>
+                            <img src={image.thumbUrl} alt={image.title} title={image.title} />
+                            <RemoveButton label={`Remove ${image.title}`} size={9} onClick={() => setImages((now) => now.filter((i) => i.id !== image.id))} />
+                          </li>
+                        ))}
+                        {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
+                      </ul>
+                    )}
+                  </>
+                )}
                 <input
-                  autoFocus
-                  value={text}
+                  ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={way === 'search' ? "Or describe what you're looking for" : 'Describe the image you want'}
+                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? "Describe what you're looking for" : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
               </form>
-            )}
-          </div>
-          {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
-          {(projects.length > 0 || saved) && (
-            <section>
-              <header>
-                <h2>Pick up where you left off</h2>
-                {saved && (
-                  <div className="tabs" role="group" aria-label="Show">
-                    <Thumb />
-                    <button type="button" aria-pressed={!shelf} onClick={() => setShelf('')}>Projects</button>
-                    <button type="button" aria-pressed={Boolean(shelf)} onClick={() => setShelf('all')}>Library</button>
-                  </div>
-                )}
-              </header>
-              {shelf && saved ? (
-                <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin({ box })} /></div>
-              ) : (
-                <Cards>
-                  {projects.map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
-                </Cards>
-              )}
-            </section>
+            </div>
           )}
+          {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
+          <section ref={list}>
+            {shelf ? (
+              <>
+                <h2>Library</h2>
+                <div className="library"><Shelves tab={shelf} onTab={setShelf} without="projects" onPick={(box) => onBegin({ box })} /></div>
+              </>
+            ) : projects.length > 0 && (
+              <>
+                <h2>Pick up where you left off</h2>
+                <Cards>
+                  {projects.slice(0, many).map((p) => <Card key={p.id} project={p} onOpen={() => onOpen(p.id)} onCopy={() => tidy(() => copyProject(p.id))} onDelete={() => remove(p)} />)}
+                </Cards>
+                {projects.length > many && <button type="button" className="see-more" onClick={() => setMany(many + PAGE)}>See More</button>}
+              </>
+            )}
+          </section>
         </div>
       </main>
+      <nav className="links" aria-label="Your work" inert={choosing}>
+        {projects.length > 0 && <button type="button" onClick={() => show('')}>Projects</button>}
+        {saved && <button type="button" onClick={() => show('all')}>Library</button>}
+      </nav>
       {deleted && <p key={deleted.id} className="toast gone" role="status" onAnimationEnd={(e) => e.animationName === 'fade-away' && setDeleted(null)}>Deleted {deleted.name}<button type="button" onClick={bringBack}>Undo</button></p>}
-      <Presence when={byImage}>
+      <Presence when={Boolean(byImage)}>
         <ImageSearch
-          ready={projects.flatMap((p) => p.pictures.map((url) => ({ id: url, title: `an image from ${p.name}`, thumbUrl: url, imageUrl: url })))} readyLabel="Or use one from your projects"
-          onSearch={(like, match) => onBegin({ like, match })} onClose={() => setByImage(false)}
+          file={byImage?.file}
+          ready={projects.flatMap((p) => [...p.results, ...p.pictures].map((url) => ({ id: url, title: `an image from ${p.name}`, thumbUrl: url, imageUrl: url })))} readyLabel="Or use one from your projects"
+          onSearch={(like, match) => onBegin({ like, match })} onClose={() => setByImage(null)}
         />
       </Presence>
     </div>
   );
 }
 
+/** True while files from the computer are dragged over the window. */
+function useFilesOver() {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    let timer;
+    // Dragging tells this over and over, so when it goes quiet the files have left or were dropped.
+    const move = (e) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      setOver(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setOver(false), 200);
+    };
+    document.addEventListener('dragover', move);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('dragover', move);
+    };
+  }, []);
+  return over;
+}
+
 const Cards = ({ children }) => <ul className="projects" ref={useGlide(':scope > [data-key]')}>{children}</ul>;
+
+/** 4 outputs, today */
+const about = ({ made, updatedAt }) => (made ? `${made} ${made === 1 ? 'output' : 'outputs'}, ${when(updatedAt).replace(/^(Today|Yesterday)$/, (day) => day.toLowerCase())}` : when(updatedAt));
 
 /** The whole card opens the project. The rest is in its menu. */
 function Card({ project, onOpen, onCopy, onDelete }) {
   const [menu, setMenu] = useState(false);
+  const pictures = project.made ? project.results : project.pictures;
   const box = useDismiss(menu, () => setMenu(false));
   const pick = (job) => () => {
     setMenu(false);
@@ -158,8 +230,8 @@ function Card({ project, onOpen, onCopy, onDelete }) {
   return (
     <li data-key={project.id}>
       <button type="button" className="card" aria-label={`Open ${project.name}`} onClick={onOpen}>
-        <span className={`cover n${project.pictures.length}`}>{project.pictures.map((src) => <img key={src} src={src} alt="" onError={hide} />)}</span>
-        <span className="title"><b>{project.name}</b> {when(project.updatedAt)}</span>
+        <span className={`cover n${pictures.length}`}>{pictures.map((src) => <img key={src} src={src} alt="" loading="lazy" onError={hide} />)}{project.made > 0 && <em>Output</em>}</span>
+        <span className="title"><b>{project.name}</b> <span>{about(project)}</span></span>
       </button>
       <div className="more-menu" ref={box}>
         <button type="button" className="round" aria-label={`More for ${project.name}`} title="More" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" weight={3.6} /></button>

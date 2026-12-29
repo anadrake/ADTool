@@ -9,14 +9,17 @@ export function ImageSearchButton({ onClick }) {
   return <button type="button" className="round by-image" aria-label="Search by image" title="Search by image" onClick={onClick}><Icon name="lens" size={20} /></button>;
 }
 
-/** Two steps: choose an image, then what the results should share with it. `ready` are images already in the app. */
-export function ImageSearch({ ready, readyLabel, onSearch, onClose, ...rest }) {
+/** Two steps: choose an image, then what the results should share with it. `ready` are images already in the app, and `file` is one that was dropped. */
+export function ImageSearch({ ready, readyLabel, file, onSearch, onClose, ...rest }) {
   const dialog = useRef(null);
   const [image, setImage] = useState(null);
   const [match, setMatch] = useState(['style', 'colors']);
   const [problem, setProblem] = useState('');
   const choices = [...new Map(ready.map((r) => [r.thumbUrl, r])).values()].slice(0, 5);
   useEffect(() => dialog.current.showModal(), []);
+  useEffect(() => {
+    if (file) take([file]);
+  }, []);
 
   async function take(files) {
     const file = [...files].find((f) => f.type.startsWith('image/'));

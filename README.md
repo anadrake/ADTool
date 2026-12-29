@@ -51,7 +51,7 @@ Projects save themselves to `data/`, which git ignores along with `.env`.
 
 ## What works so far
 
-Start screen, searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds museum works in the same style: Google writes search words for the image, on your Nano Banana key, and this computer sorts what the museums return by look. The first use downloads about 120 MB into `data/models`.
+Start screen (a prompt with your own images, a search in words or by an image you drop on it, or an empty canvas), searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds museum works in the same style: Google writes search words for the image, on your Nano Banana key, and this computer sorts what the museums return by look. The first use downloads about 120 MB into `data/models`.
 
 **More Like These** on a group finds images like all of its images together, and what you add joins that group.
 
