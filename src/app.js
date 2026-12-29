@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { accountOf } from './accounts.js';
 import { openBackup } from './backup.js';
 import { saveKey } from './keys.js';
 import { openLibrary } from './library.js';
@@ -8,15 +9,19 @@ import * as openai from './models/openai.js';
 import { models as openrouterVideo } from './models/openrouter-video.js';
 import { models as openrouter } from './models/openrouter.js';
 import { openStore } from './projects.js';
-import { openRuns } from './runs.js';
+import { openRuns, SIZES } from './runs.js';
 import { getSearchesLeft, hasWebSearch, listProviders, searchByImage, searchImages, SearchError } from './search/index.js';
 import { services } from './search/services.js';
+import { creditsLeft } from './similar/serper.js';
 import { openSimilar } from './similar/index.js';
 
 const MAX_SEARCH_IMAGE = 1_000_000;
 const MAX_UPLOAD = 30_000_000;
 const MAX_FILE = 300_000_000; // a video of your own
 const MAX_BACKUP = 2_000_000_000;
+
+/** What one image, or one second of video, should cost in each size. */
+const costsOf = (m) => m.estimate && Object.fromEntries((m.sizes ?? SIZES).map((size) => [size, m.estimate({ size, seconds: 1 })]));
 
 /**
  * Everything the page can ask for. The server answers with it, and the online version runs it in the page itself.
@@ -97,14 +102,14 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
       await store.load(id);
       return runs.start(id, await json());
     }
-    if (area === 'usage') return sending ? runs.setLimit((await json()).limit) : runs.getUsage();
+    if (area === 'usage') return sending ? runs.setCredit(id, await json()) : runs.getUsage();
     if (area === 'more-like' && sending) {
       const { from, ...request } = await json();
       return from === 'museums' ? similar.museums(request) : similar.web(request);
     }
     if (area === 'style' && sending) return similar.style(await json());
     if (area === 'models' && !id) {
-      return [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? m.kind ?? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, sizes: m.sizes, shapes: m.shapes, lengths: m.lengths, prices: m.prices, edits: m.edits, videosFor: m.lengths?.map(m.maxVideos), service: m.service, connected: Boolean(env[m.envName]) }));
+      return [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? m.kind ?? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, sizes: m.sizes, shapes: m.shapes, lengths: m.lengths, prices: m.prices, costs: costsOf(m), account: accountOf(m.envName), edits: m.edits, videosFor: m.lengths?.map(m.maxVideos), service: m.service, connected: Boolean(env[m.envName]) }));
     }
     if (area === 'models' && sending) {
       const model = connectable.get(id);
@@ -116,7 +121,10 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
       return { connected: Boolean(value) };
     }
     if (area === 'providers') return listProviders(env);
-    if (area === 'searches-left') return getSearchesLeft({ env });
+    if (area === 'searches-left') {
+      const [searches, serper] = await Promise.all([getSearchesLeft({ env }).catch(() => ({ left: null, perMonth: null })), hasWebSearch(env) && env.SERPER_KEY ? creditsLeft({ env, fetch: globalThis.fetch }) : null]);
+      return { ...searches, serper };
+    }
     if (area === 'search') {
       const params = { provider: query.get('provider') || undefined, query: query.get('q') ?? '', site: query.get('site') ?? '', page: Number(query.get('page') ?? 0) };
       return cached(JSON.stringify(params), () => searchImages(params, { env }));

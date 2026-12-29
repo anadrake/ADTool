@@ -66,7 +66,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     update((p) => restore(p, before));
   };
 
-  const countSearches = useCallback(() => searchesLeft().then((s) => setLeft(s.left), () => setLeft(null)), []);
+  const countSearches = useCallback(() => searchesLeft().then((s) => { setLeft(s.left); if (s.serper != null) setCredits(s.serper); }, () => setLeft(null)), []);
 
   // Sources that wait for a key are left out, as long as another one can be asked.
   const locked = useRef();
@@ -99,9 +99,9 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
         if (tries.current[id] !== turn) return;
         update((p) => mixIn(p, id, art, answer.images[0]?.id));
       }
-      report({});
+      report({ out: answer.out });
     } catch (err) {
-      report({ error: err.message, needsKey: err.status === 428 });
+      report({ error: err.message, needsKey: err.status === 428, out: err.out });
     }
     if (!search.like && SOURCES.some((s) => s.web && sources.includes(s.id))) countSearches();
   }, [countSearches, update]);

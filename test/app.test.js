@@ -262,19 +262,15 @@ test('a run makes images, keeps its recipe and counts the cost', async () => {
   const request = { model: 'fake', prompt: 'A lily', count: 2, shape: '3:4', size: '1K', references: [{ imageUrl: url, thumbUrl: url }] };
   const run = await runs.start('project-1', request);
   assert.deepEqual(run.images.map((i) => i.status), ['working', 'working']);
-  // Both images are set aside for, so a second click can't slip past the limit.
-  await assert.rejects(runs.start('project-1', { ...request, count: 4 }), { status: 402 });
   await run.done;
   assert.deepEqual(run.images.map((i) => i.status).sort(), ['done', 'failed']);
   assert.equal(calls[0].references.length, 1);
-  assert.deepEqual(await runs.getUsage(), { spent: 4, limit: 20 });
+  assert.deepEqual(await runs.getUsage(), { spent: 4, credit: {} });
 
   const [saved] = await open().list('project-1');
   assert.equal(saved.prompt, 'A lily');
   assert.equal(saved.images.find((i) => i.status === 'failed').error, 'Refused');
   assert.equal((await open().getUsage()).spent, 4);
-  await runs.setLimit(5);
-  await assert.rejects(runs.start('project-1', { ...request, count: 1 }), /\$5 monthly limit/);
   await assert.rejects(runs.start('project-1', { ...request, count: 3 }), { status: 400 });
   await assert.rejects(async () => runs.list('../../x'), { status: 404 });
 });

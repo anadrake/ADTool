@@ -1,3 +1,4 @@
+import { outOf } from '../accounts.js';
 import { SearchError } from './http.js';
 
 const HOST = 'https://serpapi.com';
@@ -33,9 +34,13 @@ async function call(url, init, fetch) {
     throw new SearchError('Could not reach SerpApi');
   }
   if (res.status === 401) throw new SearchError('SerpApi rejected the API key', 401);
-  if (res.status === 429) throw new SearchError('SerpApi search limit reached', 429);
 
   const data = await res.json().catch(() => ({}));
+  if (res.status === 429) {
+    // The same status also means too many searches in an hour, which passes by itself.
+    if (/run out/i.test(data.error)) throw Object.assign(outOf('serpapi'), { message: 'You’re out of SerpApi searches', status: 429 });
+    throw new SearchError('SerpApi wants a short break. Try again in a few minutes', 429);
+  }
   if (!res.ok) throw new SearchError(`SerpApi failed (${res.status})`);
   // SerpApi reports "no results" through the error field on a successful response.
   if (data.error && !/hasn't returned any results/i.test(data.error)) {

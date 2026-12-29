@@ -1,3 +1,4 @@
+import { outOf } from '../accounts.js';
 import { SearchError } from '../search/http.js';
 
 const HOST = 'https://google.serper.dev';
@@ -20,7 +21,7 @@ export async function findImages({ query, site = '', page = 1 }, { env, fetch })
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 || res.status === 403) throw new SearchError('Serper did not accept your key. Check it in Settings', 401);
-  if (/credit/i.test(data.message)) throw new SearchError('Your Serper credits have run out', 402);
+  if (/credit/i.test(data.message)) throw outOf('serper');
   if (!res.ok) throw new SearchError(`Serper failed (${res.status})`);
   return (data.images ?? []).filter((i) => /^https?:/.test(i.thumbnailUrl) && /^https?:/.test(i.link)).map(toResult);
 }

@@ -25,7 +25,8 @@ export const listRuns = (projectId) => ask(`/api/runs/${projectId}`);
 export const startRun = (projectId, request) => ask(`/api/runs/${projectId}`, json('POST', request));
 export const savePoster = (projectId, image, poster) => ask(`/api/runs/${projectId}`, json('PUT', { image, poster }));
 export const getUsage = () => ask('/api/usage');
-export const setLimit = (limit) => ask('/api/usage', json('POST', { limit }));
+/** Says what is left at a paid service, in dollars. */
+export const setCredit = (account, amounts) => ask(`/api/usage/${account}`, json('POST', amounts));
 
 /** Where a search can look. Each web source uses one search from the monthly allowance, and is only there with web search on. */
 export const SOURCES = [
@@ -63,16 +64,20 @@ export async function searchSources(query, sourceIds, page) {
   const chosen = SOURCES.filter((s) => sourceIds.includes(s.id));
   const settled = await Promise.allSettled(chosen.map((s) => ask(`/api/search?${new URLSearchParams({ ...s.params, q: query, page })}`)));
   const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
-  if (!ok.length) throw settled[0].reason;
+  const refused = settled.filter((s) => s.status === 'rejected').map((s) => s.reason);
+  // A service that ran out matters more than one that didn't answer, because that can be solved.
+  const out = refused.find((err) => err.out)?.out;
+  if (!ok.length) throw refused.find((err) => err.out) ?? refused[0];
 
   const images = [];
   const longest = Math.max(...ok.map((r) => r.results.length));
   for (let i = 0; i < longest; i++) for (const r of ok) if (r.results[i]) images.push(r.results[i]);
   return {
     images,
+    out,
     more: chosen.filter((_, i) => settled[i].value?.hasMore).map((s) => s.id),
     missing: [
-      ...chosen.filter((_, i) => settled[i].status === 'rejected').map((s) => s.label),
+      ...chosen.filter((_, i) => settled[i].status === 'rejected' && !settled[i].reason.out).map((s) => s.label),
       ...ok.flatMap((r) => r.unavailable),
     ],
   };

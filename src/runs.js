@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { accountOf, accounts } from './accounts.js';
 import { loadReference } from './references.js';
 import { SearchError } from './search/index.js';
 
-export const DEFAULT_LIMIT = 20;
 export const COUNTS = [1, 2, 4, 8];
 export const SHAPES = ['1:1', '3:4', '4:3', '9:16', '16:9'];
 export const VIDEO_COUNTS = [1, 2, 4];
@@ -12,15 +12,17 @@ export const SIZES = ['1K', '2K', '4K'];
 const LONGEST_PROMPT = 8000;
 
 /**
- * Makes images and videos, keeps them with the recipe that made them, and tracks the month's spending.
+ * Makes images and videos, keeps them with the recipe that made them, and tracks what is spent and what is left.
  * The work happens here and not in the page, so closing the page never loses an image that was paid for.
  */
 export function openRuns(folder, store, models, { env = process.env, fetch = globalThis.fetch, now = () => new Date() } = {}) {
   const runsFolder = join(folder, 'runs');
   const usagePath = join(folder, 'usage.json');
   const projects = new Map(); // project id: promise of its runs, newest first
-  let usage; // { limit, months: { '2026-12': dollars } }
-  let reserved = 0;
+  // months: { '2026-12': dollars }, credit: { google: { left, total, out, capped } }
+  // Google and OpenAI don't tell an app what is left, so that is typed in once and counted down from here.
+  let usage;
+  const seen = new Map(); // account: what the service itself says, for those that do
   let working = 0;
   let writing = Promise.resolve();
 
@@ -47,7 +49,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   const pathOf = (projectId) => join(runsFolder, `${projectId}.json`);
   const month = () => now().toISOString().slice(0, 7);
   const spent = () => usage.months[month()] ?? 0;
-  const loadUsage = async () => (usage ??= await read(usagePath, { limit: DEFAULT_LIMIT, months: {} }));
+  const loadUsage = async () => (usage ??= await read(usagePath, { months: {} }));
 
   function list(projectId) {
     if (!/^[a-z0-9-]{8,64}$/i.test(projectId)) throw new SearchError('Unknown project', 404);
@@ -81,27 +83,75 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     await write(pathOf(projectId), saved);
   }
 
+  const creditOf = (id) => ((usage.credit ??= {})[id] ??= {});
+
+  /** What was spent this month, and what is left at each service that has a key. */
   async function getUsage() {
     await loadUsage();
-    return { spent: spent(), limit: usage.limit };
+    const connected = Object.entries(accounts).filter(([, a]) => !a.unit && env[a.envName]);
+    const credit = await Promise.all(connected.map(async ([id, { label, page, read: ask, envName }]) => {
+      const live = ask && await reread(id, () => ask(env[envName], { fetch }));
+      const { left = null, total = null, out = false, capped = false } = usage.credit?.[id] ?? {};
+      return [id, { label, page, left, total, out, capped, ...live, live: Boolean(live) }];
+    }));
+    return { spent: spent(), credit: Object.fromEntries(credit) };
   }
 
-  async function setLimit(limit) {
-    if (!Number.isFinite(limit) || limit < 0 || limit > 1000) throw new SearchError('Choose a limit from $0 to $1,000', 400);
+  /** The page asks often while something is being made, so the service is asked once a minute, and again after a payment. */
+  function reread(id, ask) {
+    const key = env[accounts[id].envName];
+    const last = seen.get(id);
+    if (last?.key === key && now() - last.at < 60_000) return last.answer;
+    const answer = ask().catch(() => null);
+    seen.set(id, { key, at: now().getTime(), answer });
+    return answer;
+  }
+
+  /** Sets what is left at a service, as its billing page says. Without an amount it is forgotten. */
+  async function setCredit(id, { left = null, total = null } = {}) {
+    if (!Object.hasOwn(accounts, id) || accounts[id].unit) throw new SearchError('Unknown service', 404);
+    const fine = (n) => Number.isFinite(n) && n >= 0 && n <= 100_000;
+    if (left !== null && (!fine(left) || (total !== null && !fine(total)))) throw new SearchError('Type an amount in dollars, such as 10', 400);
     await loadUsage();
-    usage.limit = limit;
+    (usage.credit ??= {})[id] = left === null ? {} : { left, total: Math.max(left, total ?? 0) };
     await write(usagePath, usage);
     return getUsage();
   }
 
-  /** Runs a small paid job, such as describing an image, and adds its cost to the month. */
+  /** Counts a payment. The service took it, so it isn't out of credit. */
+  function pay(id, cost) {
+    usage.months[month()] = spent() + cost;
+    if (!id) return;
+    const credit = creditOf(id);
+    // Below zero is kept, because Google does the same and takes it off the next top-up.
+    if (Number.isFinite(credit.left)) credit.left -= cost;
+    delete credit.out;
+    delete credit.capped;
+    seen.delete(id);
+  }
+
+  /** Remembers that a service refused because of money, until it works again or a new amount is typed in. */
+  function noteRefusal(err) {
+    if (!err.out || accounts[err.out].unit) return;
+    const credit = creditOf(err.out);
+    Object.assign(credit, { out: true, capped: Boolean(err.capped) });
+    if (!err.capped && credit.left > 0) credit.left = 0;
+    seen.delete(err.out);
+  }
+
+  /** Runs a small paid job on the Google key, such as describing an image, and counts its cost. */
   async function charge(job) {
     await loadUsage();
-    if (spent() + reserved >= usage.limit) throw new SearchError(`You have reached your $${usage.limit} monthly limit. You can raise it in Settings`, 402);
-    const answer = await job();
-    usage.months[month()] = spent() + answer.cost;
-    await write(usagePath, usage);
-    return answer;
+    try {
+      const answer = await job();
+      pay('google', answer.cost);
+      return answer;
+    } catch (err) {
+      noteRefusal(err);
+      throw err;
+    } finally {
+      await write(usagePath, usage);
+    }
   }
 
   /** Starts a run and returns it straight away. Its images fill in as they finish. */
@@ -121,11 +171,6 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
 
     const runs = await list(projectId);
     await loadUsage();
-    const each = model.estimate({ size, seconds, references: references.length });
-    if (spent() + reserved + each * count > usage.limit) {
-      throw new SearchError(`This would pass your $${usage.limit} monthly limit. You can raise it in Settings`, 402);
-    }
-    reserved += each * count;
 
     const run = {
       id: randomUUID(), createdAt: now().getTime(), model: model.id, prompt, note, shape, size, references, parent,
@@ -138,13 +183,13 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     const save = () => write(pathOf(projectId), runs);
     await save();
     working += 1;
-    run.done = work({ run, model, key, each, save }).finally(() => { working -= 1; });
+    run.done = work({ run, model, key, save }).finally(() => { working -= 1; });
     // The promise is for tests. It is left out of what is saved and sent.
     Object.defineProperty(run, 'done', { enumerable: false });
     return run;
   }
 
-  async function work({ run, model, key, each, save }) {
+  async function work({ run, model, key, save }) {
     const loaded = await Promise.all(run.references.map((r) => loadReference(r, store, { fetch })));
     const missing = loaded.filter((r) => !r).length;
     if (missing) run.missing = missing;
@@ -156,14 +201,14 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
         if (stop) throw new SearchError(stop);
         const make = model.makeVideo ?? model.makeImage;
         const { bytes, cost } = await make({ prompt: run.prompt, references: loaded.filter(Boolean), shape: run.shape, size: run.size, seconds: run.seconds, edit: Boolean(run.parent) }, key, { fetch });
-        usage.months[month()] = spent() + cost;
+        pay(accountOf(model.envName), cost);
         const { url } = await store.addFile(bytes);
         Object.assign(image, { status: 'done', url, cost });
       } catch (err) {
         if (!(err instanceof SearchError)) console.error(err);
-        Object.assign(image, { status: 'failed', error: err instanceof SearchError ? err.message : 'Something went wrong' });
+        noteRefusal(err);
+        Object.assign(image, { status: 'failed', error: err instanceof SearchError ? err.message : 'Something went wrong', ...(err.out && { out: err.out }) });
       }
-      reserved -= each;
       await Promise.all([save(), write(usagePath, usage)]).catch((err) => console.error(err));
     }));
   }
@@ -180,7 +225,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   /** Whether images are being made right now. */
   const isWorking = () => working > 0;
 
-  return { list, setPoster, copy, bringBack, start, charge, getUsage, setLimit, isWorking };
+  return { list, setPoster, copy, bringBack, start, charge, getUsage, setCredit, isWorking };
 }
 
 function checkVideo(model, { count, shape, size, seconds, references, parent }) {

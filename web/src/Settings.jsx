@@ -1,22 +1,37 @@
-import { useState } from 'react';
-import { BACKUP, bringBackup, connectModel, setLimit } from './api.js';
+import { useEffect, useState } from 'react';
+import { BACKUP, bringBackup, connectModel, getUsage, searchesLeft } from './api.js';
 import { KEPT, saveBackup } from './ask.js';
+import { Balance } from './Credit.jsx';
 import { Presence, Thumb } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
-const STEP = 5;
 const LOOKS = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']];
 
 export function Settings({ look, onLook, open, onOpen, models, onModels, usage, onUsage }) {
   const box = useDismiss(open, () => onOpen(false));
-  const limitTo = (limit) => setLimit(limit).then(onUsage, () => {});
+  // What is left can change outside the app, so it is looked up whenever Settings opens.
+  const [searches, setSearches] = useState({});
+  useEffect(() => {
+    if (!open) return;
+    getUsage().then(onUsage, () => {});
+    searchesLeft().then(setSearches, () => setSearches({}));
+  }, [open, models, onUsage]);
+  const number = (n) => n.toLocaleString('en-US');
+  const leftAt = {
+    serpapi: searches.left != null && `${number(searches.left)} ${searches.perMonth ? `of ${number(searches.perMonth)} ` : ''}searches left`,
+    serper: searches.serper != null && `${number(searches.serper)} credits left`,
+  };
   // Models that share one key are one row, and connect together.
-  const rowOf = (m) => m.service ?? m.id;
+  const rowOf = (m) => m.account ?? m.id;
   const update = (row, connected) => onModels((all) => all.map((m) => (rowOf(m) === row ? { ...m, connected } : m)));
 
   const list = (kind) => models.filter((m, i) => m.kind === kind && models.findIndex((x) => rowOf(x) === rowOf(m)) === i).map((m) => {
     const shared = m.service && { label: m.service, use: models.filter((x) => x.service === m.service).map((x) => x.label).join(', ') };
-    return <Model key={rowOf(m)} model={{ ...m, ...shared }} onChange={(connected) => update(rowOf(m), connected)} />;
+    return (
+      <Model key={rowOf(m)} model={{ ...m, ...shared, left: leftAt[m.account] }} onChange={(connected) => update(rowOf(m), connected)}>
+        {m.connected && <Balance account={m.account} credit={usage?.credit?.[m.account]} onUsage={onUsage} />}
+      </Model>
+    );
   });
 
   return (
@@ -33,14 +48,6 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
           </div>
           <h3>Models</h3>
           {list('image')}
-          {usage && (
-            <div className="limit" role="group" aria-label="Monthly limit">
-              <b>Monthly limit</b>
-              <button type="button" className="round" aria-label="Lower the limit" disabled={usage.limit < STEP} onClick={() => limitTo(usage.limit - STEP)}>−</button>
-              <output>${usage.limit}</output>
-              <button type="button" className="round" aria-label="Raise the limit" onClick={() => limitTo(usage.limit + STEP)}>+</button>
-            </div>
-          )}
           {models.some((m) => m.kind === 'search') && <h3>Search</h3>}
           {list('search')}
           <Backup />
@@ -81,7 +88,7 @@ function Backup() {
   );
 }
 
-function Model({ model, onChange }) {
+function Model({ model, onChange, children }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -106,7 +113,7 @@ function Model({ model, onChange }) {
     <div className="model">
       <div>
         <i className={model.connected ? 'on' : ''} />
-        <span><b>{model.label}</b><small>{model.connected ? 'Connected, your key' : (model.use ?? 'Not connected')}</small></span>
+        <span><b>{model.label}</b><small>{model.connected ? model.left || 'Connected, your key' : (model.use ?? 'Not connected')}</small></span>
         {model.connected
           ? <button type="button" disabled={busy} onClick={() => send('')}>Remove</button>
           : <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add Key</button>}
@@ -121,6 +128,7 @@ function Model({ model, onChange }) {
         </>
       )}
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {children}
     </div>
   );
 }

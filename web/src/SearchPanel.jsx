@@ -1,3 +1,5 @@
+import { accounts } from '../../src/accounts.js';
+import { Refill } from './Credit.jsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LIKE_COST, LIKE_HINT, SOURCES, sourcesFor, SPARE_COST } from './api.js';
 import { LIKE_WAIT } from './ask.js';
@@ -88,6 +90,12 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
           <button type="button" onClick={onConnect}>Add Key</button>
         </p>
       )}
+      {!status.busy && status.out && (
+        <p className="needs-key" role="status">
+          <span>{`You’re out of ${accounts[status.out].label} ${accounts[status.out].unit ?? 'credits'}. ${status.out === 'google' ? 'More Like This needs them.' : video ? 'Film Archives still work.' : 'Museums still work.'}`}</span>
+          <Refill account={status.out} />
+        </p>
+      )}
       <div className="feed" ref={feed}>
         <div className="masonry" ref={tiles}>
           {columns > 0 && intoColumns(images, columns).map((column, i) => (
@@ -107,7 +115,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
           ))}
         </div>
         <p className="status" role="status">
-          {status.busy ? (search.like ? LIKE_WAIT : 'Searching…') : status.error ?? (done && !images.length ? `No ${video ? 'videos' : 'images'} found. Try other words.` : '')}
+          {status.busy ? (search.like ? LIKE_WAIT : 'Searching…') : status.out && status.error ? '' : status.error ?? (done && !images.length ? `No ${video ? 'videos' : 'images'} found. Try other words.` : '')}
           {!status.busy && search.missing.length > 0 && ` Not answering right now: ${search.missing.join(', ')}.`}
         </p>
         {!status.busy && !status.museums && !edited && done && search.more.length > 0 && (

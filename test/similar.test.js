@@ -74,7 +74,7 @@ test('asking twice for the same image is paid once', async () => {
 
 test('running out of credits is said plainly, without the key', async () => {
   const { similar } = fake({ serper: { status: 400, body: { message: 'Not enough credits serper-key' } } });
-  await assert.rejects(similar.web({ image: start, sites: [''] }), /^SearchError: Your Serper credits have run out$|credits have run out$/);
+  await assert.rejects(similar.web({ image: start, sites: [''] }), { message: 'You’re out of Serper credits', out: 'serper' });
 });
 
 test('a group is described once, from at most eight images, and its cost counts', async () => {

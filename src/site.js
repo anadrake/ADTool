@@ -50,7 +50,7 @@ export function openSite({ answer, store, backup }, { desktop = false } = {}) {
       return await find(request);
     } catch (err) {
       if (!(err instanceof SearchError)) console.error(err);
-      return json(err.status ?? 500, { error: err instanceof SearchError ? err.message : 'Something went wrong' });
+      return json(err.status ?? 500, { error: err instanceof SearchError ? err.message : 'Something went wrong', out: err.out });
     }
   };
 }

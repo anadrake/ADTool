@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { addFiles } from './api.js';
+import { Refill } from './Credit.jsx';
 import { SaveButton } from './Library.jsx';
 import { Making } from './Making.jsx';
 import { useGlide } from './motion.jsx';
@@ -168,7 +169,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
         {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} style={{ aspectRatio: `auto ${ratio(run)}` }} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }} />}
-        {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}
+        {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}{image.out && <><small>Nothing was lost. Add credits, then try again.</small><Refill account={image.out} /></>}</p></div>}
         <Making status={image.status}><p role="status">{video ? 'Making your video… This takes a minute or more' : 'Making your image…'}</p></Making>
         {image.status === 'done' && (
           <>

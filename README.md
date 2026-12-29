@@ -62,7 +62,7 @@ Under a finished image, **Use These Inputs** puts the canvas back as it was when
 
 **Video**: the menu at the top right of the canvas switches a project between Output Image and Output Video. Everything else stays the same. Videos in a search play while you point at them, and videos on the canvas can be references, also only for their motion. Gemini Omni sees 3 seconds of up to 3 videos (1 when the result is longer than 10 seconds). Open a video on the canvas and press **Use From Here** to choose which seconds. Other models get a still picture. It runs on the same Google key as Nano Banana, at about 7 cents a second in 720p. Without web search, videos come from the Internet Archive and Wikimedia Commons, and only ones marked public domain or CC0. Drag along the frames under a finished video to look through it. What you write, draw or add on a finished image or video is kept with the project. Images added there go along as references; a video added there counts as a still picture, because Google takes no second video for a change.
 
-Images cost money on your own key. The Generate bar shows this month's spending, and the app stops at the monthly limit in Settings ($20 to start). Results are kept in `data/` even if you close the page.
+Images cost money on your own key. The Generate bar shows what is left at the service, for images and videos together. OpenRouter reports it when the key allows that. Google and OpenAI don't share it with apps, so type it in once under Settings, and again after a top-up. The app counts down from there with its own prices, so it is an estimate, and it never stops you: the service does that when the credit is gone. Then the app says so and links to the page where you can add more. Results are kept in `data/` even if you close the page.
 
 **Backup** in Settings saves every project, result and Library item in one zip, without your keys. Adding from a backup brings back what is missing and never replaces what is there.
 
@@ -79,7 +79,7 @@ Images cost money on your own key. The Generate bar shows this month's spending,
 - `desktop/`: the Mac app. `main.js` is its window, `build.js` makes and installs it.
 - `src/app.js`: answers everything the page asks for, on the server and online.
 - `src/search/`: search services.
-- `src/runs.js`: makes images, keeps their recipes and enforces the monthly limit.
+- `src/runs.js`: makes images, keeps their recipes and counts what is spent and left.
 - `src/models/`: image models.
 - `src/backup.js`: one file with everything, and back.
 - `src/library.js`: what you saved for other projects, in `data/library.json`.

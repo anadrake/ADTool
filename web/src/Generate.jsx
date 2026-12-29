@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CreditNote, dollars, isOut, leftText } from './Credit.jsx';
 import { Presence, useRegroup } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
@@ -10,7 +11,6 @@ export const DEFAULT_VIDEO = { model: 'omni', count: 1, shape: '16:9', size: '72
 const VIDEO_COUNTS = [1, 2, 4];
 
 const counted = (thing) => (n) => `${n} ${thing}${n === 1 ? '' : 's'}`;
-export const dollars = (n) => `$${n.toFixed(2)}`;
 
 /** The bar at the bottom of the canvas. */
 export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy, problem, onChange, onConnect, onGenerate }) {
@@ -18,8 +18,12 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
   const video = make === 'video';
   const plural = counted(video ? 'video' : 'image');
   const inSeconds = (n) => (video ? `${n} sec` : '');
-  const cost = video && model?.prices ? model.prices[settings.size] * settings.seconds * settings.count : null;
-  const close = usage && usage.spent >= usage.limit * 0.75;
+  const cost = model?.costs ? model.costs[settings.size] * (video ? settings.seconds : 1) * settings.count : null;
+  const creditOf = (m) => (m?.connected ? usage?.credit?.[m.account] : undefined);
+  const credit = creditOf(model);
+  const low = isOut(credit) || (Number.isFinite(credit?.left) && (credit.left < cost || credit.left < credit.total * 0.1));
+  // Another way to go on when this one is out of credit.
+  const other = models.find((m) => m.connected && m.account !== model?.account && !isOut(creditOf(m)));
   return (
     <div className="generate">
       {(problem || recipe?.left > 0) && (
@@ -27,23 +31,24 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
           {problem || `${model?.label} takes ${model?.maxReferences} images, so ${recipe.left} ${recipe.left === 1 ? 'image is' : 'images are'} left out.`}
         </p>
       )}
+      <CreditNote credit={credit} account={model?.account} cost={cost} other={other} onSwitch={(id) => onChange({ model: id })} />
       <div className="controls" role="group" aria-label="Generate" ref={useRegroup()}>
         <Pick
           label="Model" wide
-          shown={<span><b>{model?.label ?? 'Model'}</b><small className={close ? 'close' : ''} title={usage ? `${dollars(usage.spent)} of $${usage.limit} used this month` : undefined}>{!usage ? ' ' : cost ? `About ${dollars(cost)}` : `${dollars(usage.spent)} of $${usage.limit}`}</small></span>}
+          shown={<span><b>{model?.label ?? 'Model'}</b><small className={low ? 'close' : ''} title={usage ? `${dollars(usage.spent)} spent this month${credit?.live === false && credit.left !== null ? '. What is left is an estimate' : ''}` : undefined}>{!usage ? ' ' : isOut(credit) ? 'Out of credits' : leftText(credit) ? <>{leftText({ left: credit.left }).replace('left', '')}{credit.total > 0 && <i className="roomy">of {dollars(credit.total)} </i>}left</> : `${dollars(usage.spent)} this month`}</small></span>}
         >
           {(done) => models.map((m) => (
             <div key={m.id} className={`choice ${m.id === settings.model ? 'chosen' : ''}`}>
               <button type="button" disabled={!m.connected} aria-pressed={m.id === settings.model} onClick={() => { onChange({ model: m.id }); done(); }}>
                 <i className={m.connected ? 'on' : ''} />
-                <span><b>{m.label}</b><small>{m.prices ? `${m.connected ? '' : `Needs an ${m.service ?? 'API'} key, `}${dollars(m.prices[m.sizes[0]])} a second` : m.connected ? 'Connected, your key' : m.service ? `Needs an ${m.service} key` : 'Not connected'}</small></span>
+                <span><b>{m.label}</b><small>{m.prices ? `${m.connected ? '' : `Needs an ${m.service ?? 'API'} key, `}${dollars(m.prices[m.sizes[0]])} a second` : m.connected ? (isOut(creditOf(m)) ? 'Out of credits' : leftText(creditOf(m)) || 'Connected, your key') : m.service ? `Needs an ${m.service} key` : 'Not connected'}</small></span>
                 {m.id === settings.model && m.connected && <Icon name="check" size={17} weight={2.4} />}
               </button>
               {!m.connected && <button type="button" className="connect" onClick={() => { done(); onConnect(); }}>Connect</button>}
             </div>
           ))}
         </Pick>
-        <Pick label={video ? 'Videos' : 'Images'} shown={plural(settings.count)} options={video ? VIDEO_COUNTS : COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
+        <Pick label={video ? 'Videos' : 'Images'} shown={cost ? <span><b>{plural(settings.count)}</b><small><i className="roomy">About </i>{dollars(cost)}</small></span> : plural(settings.count)} options={video ? VIDEO_COUNTS : COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
         {video && <Pick label="Length" shown={inSeconds(settings.seconds)} options={model?.lengths ?? [5]} name={inSeconds} value={settings.seconds} onPick={(seconds) => onChange({ seconds })} />}
         <Pick label="Shape" shown={settings.shape} options={model?.shapes ?? SHAPES} value={settings.shape} onPick={(shape) => onChange({ shape })} />
         <Pick label="Size" shown={settings.size} options={model?.sizes ?? SIZES} value={settings.size} onPick={(size) => onChange({ size })} />

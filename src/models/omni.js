@@ -1,3 +1,4 @@
+import { moneyTrouble } from '../accounts.js';
 import { SearchError } from '../search/index.js';
 import { envName as googleKey, keyPage as googlePage } from './google.js';
 import { call } from './http.js';
@@ -71,6 +72,8 @@ export async function makeVideo({ prompt, references = [], shape, size, seconds,
     const video = parts.find((p) => p.type === 'video');
     if (!video) {
       const { message, code } = done.errors?.[0] ?? done.error ?? {};
+      const money = moneyTrouble('Google', Number(code) === 402 ? 402 : 429, { message });
+      if (money) throw money;
       const why = parts.find((p) => p.text)?.text ?? message;
       // Google's own words matter most here, so all but the media goes to the log.
       if (!why) console.error('Gemini Omni sent no video:', JSON.stringify(done, (name, value) => (name === 'data' ? '…' : value)).slice(0, 4000));

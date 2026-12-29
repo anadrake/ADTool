@@ -4,7 +4,7 @@ import { addressOf, call } from './http.js';
 export const API = 'https://openrouter.ai/api/v1';
 
 export const reasons = {
-  402: 'OpenRouter needs more credit in your account',
+  402: 'OpenRouter is still settling your other requests. Try again in a minute',
   403: 'OpenRouter won’t let this key make this. It may have reached its own spending limit',
   429: 'OpenRouter says a limit is reached. Try again in a minute',
 };

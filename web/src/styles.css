@@ -476,7 +476,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .making-palette .field { height: 180px; border-radius: 12px; }
 
 /* Generate */
-.generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; }
+.generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); }
 .controls { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
 .controls .accent { height: 44px; margin-left: 8px; padding: 0 9px 0 22px; white-space: nowrap; }
 .controls .accent:disabled { padding: 0 20px; }
@@ -485,6 +485,7 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .pick > button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 12px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
 .pick > button span { display: grid; line-height: 1.15; text-align: left; }
 .pick > button small { color: var(--quiet); font-size: 13px; font-weight: inherit; }
+.roomy { font-style: normal; }
 .pick > button small.close { color: var(--close); }
 .pick .menu { bottom: 58px; left: 0; min-width: 130px; }
 .pick .menu.wide { left: -8px; width: 344px; padding: 10px; }
@@ -510,7 +511,8 @@ section.canvas { container: canvas / inline-size; }
   .controls > .pick:first-child > button { max-width: 100%; }
   .controls .accent { order: 1; flex: 1 0 100%; justify-content: center; margin: 0; }
   .pick .menu:not(.wide) { right: 0; left: auto; }
-  .controls > .pick:first-child { min-width: 0; }
+  .controls > .pick:first-child { min-width: 118px; }
+  .roomy { display: none; }
   .pick > button { gap: 6px; padding: 0 8px 0 10px; font-size: 15px; }
   .pick > button b { overflow: hidden; text-overflow: ellipsis; }
   .pick > button span { min-width: 0; }
@@ -717,9 +719,27 @@ button.quiet:disabled { opacity: .5; }
 .model input { flex: 1; padding: 0 18px; border-radius: 999px; background: var(--ct); }
 .model input:focus { background: var(--ct-hover); }
 
-.limit { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
-.limit b { flex: 1; }
-.limit .round { width: 34px; height: 34px; font-weight: 700; }
+.model > .balance { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; padding: 12px 14px 12px 24px; border-radius: 16px; background: var(--ct); }
+.balance > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+.model .balance > div > span { flex: 1 0 100%; }
+.balance small { font-size: 13px; line-height: 1.3; }
+.model .balance :is(.refill, button) { height: 36px; padding: 0 14px; font-size: 14px; }
+.model .balance .refill { background-color: var(--main); color: var(--on-main); }
+.model .balance > div > button { background: var(--ct); }
+.meter { height: 4px; border-radius: 9px; background: var(--ct); overflow: hidden; }
+.model .meter, .model .meter i { width: 100%; height: 4px; border-radius: 9px; background: var(--ct); }
+.model .meter i { background: var(--accent); transition: width .6s var(--smooth); }
+.balance form { align-items: center; }
+.balance form > span { flex: none; }
+.balance label { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; height: 36px; padding: 0 12px; border-radius: 999px; background: var(--ct); }
+.balance label input { width: 100%; min-width: 0; padding: 0; background: none !important; }
+
+.refill { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--main); color: var(--on-main); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.note.out { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; max-width: 100%; padding: 10px 12px 10px 18px; }
+.note.out > span { flex: 1 1 190px; max-width: 440px; line-height: 1.35; }
+.note.out > span b { display: block; font-weight: 600; }
+.note.out .quiet { height: 36px; }
+.large figure > div > p { display: grid; justify-items: center; gap: 12px; }
 
 /* Motion. Everything uses the three springs at the top, and is a transition where it can be, so a click in the middle turns it around smoothly.
    Glass itself may fade, but never something with glass inside, because the blur would switch off meanwhile. */
@@ -895,22 +915,22 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 [data-look=light] { --ink1: var(--on-light-1); --ink2: var(--on-light-2); --over-glass: rgb(255 255 255 / .42); --over-flat: rgb(52 64 104 / .09); --over-white: rgb(52 64 104 / .08); }
 [data-look=dark] { --ink1: var(--on-dark-1); --ink2: var(--on-dark-2); --over-glass: rgb(255 255 255 / .11); --over-flat: rgb(255 255 255 / .15); --over-white: rgb(255 255 255 / .11); }
 /* What is black or white in both looks, or the other way around, takes the ink that reads on it. */
-:is(.like, .tile .round, .box li .round, .shelf .remove, .more-menu > .round, .gone button), [data-look=light] :is(.rerun, .needs-key button, .connect, .matching [aria-pressed=true], .looks [aria-pressed=true], .follow [aria-pressed=true]) {
+:is(.like, .tile .round, .box li .round, .shelf .remove, .more-menu > .round, .gone button), [data-look=light] :is(.rerun, .needs-key button, .refill, .connect, .matching [aria-pressed=true], .looks [aria-pressed=true], .follow [aria-pressed=true]) {
   --ink1: var(--on-dark-1); --ink2: var(--on-dark-2); --over: rgb(255 255 255 / .15);
 }
-.large figure .round, [data-look=dark] :is(.rerun, .needs-key button, .connect, .matching [aria-pressed=true], .looks [aria-pressed=true], .follow [aria-pressed=true]), [data-look=dark]:has(> .nav) > .settings > .round {
+.large figure .round, [data-look=dark] :is(.rerun, .needs-key button, .refill, .connect, .matching [aria-pressed=true], .looks [aria-pressed=true], .follow [aria-pressed=true]), [data-look=dark]:has(> .nav) > .settings > .round {
   --ink1: var(--on-light-1); --ink2: var(--on-light-2); --over: rgb(52 64 104 / .08);
 }
 :is(.accent:not(:disabled), .tile.added .add, .save[aria-pressed=true]) { --ink1: #09070d; --ink2: #4a1480; --over: rgb(255 255 255 / .24); --under-tint: var(--accent); }
 
 /* Everything that can be pressed, except pictures and the colors of a palette */
-:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .preview a, span.accent, .nav li, .choice):not(.open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), .ways b, .title b {
+:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent, .nav li, .choice):not(.open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), .ways b, .title b {
   background-image: linear-gradient(90deg, var(--ink-a), var(--ink-b), var(--ink-a)), linear-gradient(var(--tint), var(--tint)), var(--under-tint, linear-gradient(transparent, transparent)) !important;
   background-position: 0 0; background-size: 200% 100%, auto, auto; background-clip: text, border-box, border-box !important;
   animation: ink 5s linear infinite; animation-play-state: paused;
 }
 @keyframes ink { to { background-position: -200% 0, 0 0, 0 0; } }
-:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .preview a, span.accent):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled, .open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), :is(.ways button, .card):is(:hover, :focus-visible) b {
+:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled, .open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), :is(.ways button, .card):is(:hover, :focus-visible) b {
   --ink-a: var(--ink1); --ink-b: var(--ink2); --tint: var(--over, var(--over-flat)); -webkit-text-fill-color: transparent; animation-play-state: running;
 }
 :is(button, a, label):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled) > svg { color: var(--ink2); }

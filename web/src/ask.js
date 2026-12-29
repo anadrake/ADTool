@@ -2,7 +2,7 @@
 export async function ask(url, options) {
   const res = await fetch(url, options);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(body.error ?? 'Something went wrong'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(body.error ?? 'Something went wrong'), { status: res.status, out: body.out });
   return body;
 }
 
