@@ -912,6 +912,7 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
   .workspace { transition: none !important; }
 }
 @media (max-width: 700px) {
+  .behind { display: none; }
   .ways button { padding: 14px; }
   .workspace { overflow: auto hidden; grid-template-columns: var(--s) minmax(320px, 1fr) var(--o); }
 }

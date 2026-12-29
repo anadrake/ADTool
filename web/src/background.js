@@ -71,7 +71,8 @@ function tables(seed){ // random numbers behind the pattern; seed 0 is the curre
   gl.activeTexture(gl.TEXTURE1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1,gl.RG,gl.FLOAT,l);
 }
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const loop=300*18**(-S.speed/100); // seconds for one loop
+const pace=matchMedia('(max-width: 700px)').matches?3:1; // a phone shows only a small part, where the slow movement can't be seen
+const loop=300*18**(-S.speed/100)/pace; // seconds for one loop
 let spin=0,clock=0,phase=0,last=0,slow=0,due=0,seen=true,res=Math.min(2,Math.max(1,Math.ceil(cv.getBoundingClientRect().width/1440*devicePixelRatio*2)/2));
 tables(S.seed);
 function draw(){
@@ -84,7 +85,7 @@ function draw(){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);put(B,{soft:8+S.softness,dens,vary,thk:S.thickness/100,opa:S.opacity/100,pmin:T.pmin,R:r});
   gl.uniform1f(B.u('ease'),S.ease||0);gl.uniform3fv(B.u('rim'),rgb(S.rim||S.c4));gl.uniform1f(B.u('turn'),.8+spin);gl.uniform1f(B.u('glow'),clock*Math.PI/14);gl.uniform3fv(B.u('lc'),rgb(S.line));gl.uniform3fv(B.u('lc2'),rgb(S.line2));gl.uniform3fv(B.u('g'),['c1','c2','c3','c4'].flatMap(k=>rgb(S[k])));gl.drawArrays(gl.TRIANGLES,0,3)}
 function tick(now){due=0;if(!seen)return;due=requestAnimationFrame(tick);if(last&&now-last<30)return; // 30 pictures a second is plenty at this speed
-  const dt=last&&!quiet?now-last:0;last=now;clock+=Math.min(dt,200)/1000;spin+=Math.min(dt,200)/1000*2*Math.PI/(S.turn||150);phase=(phase+Math.min(dt,200)/1000/loop)%1;slow=slow*.95+dt*.05;if(slow>50&&res>1){res-=.5;slow=0}draw();cv.style.opacity=1}
+  const dt=last&&!quiet?now-last:0;last=now;clock+=Math.min(dt,200)/1000;spin+=Math.min(dt,200)/1000*2*Math.PI*pace/(S.turn||150);phase=(phase+Math.min(dt,200)/1000/loop)%1;slow=slow*.95+dt*.05;if(slow>50&&res>1){res-=.5;slow=0}draw();cv.style.opacity=1}
 const eye=new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;last=0;if(seen&&!due)due=requestAnimationFrame(tick)});eye.observe(cv);
 const lost=()=>{seen=false;cv.style.opacity=0};cv.addEventListener('webglcontextlost',lost);
 return()=>{seen=false;cancelAnimationFrame(due);eye.disconnect();cv.removeEventListener('webglcontextlost',lost)};
