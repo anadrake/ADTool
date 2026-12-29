@@ -24,6 +24,8 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
   const [many, setMany] = useState(PAGE);
   const [deleted, setDeleted] = useState(null);
   const [shelf, setShelf] = useState(''); // the Library's open tab, or '' for the projects
+  const [opened, setOpened] = useState(false); // from here on there is room to scroll all the way
+  const [swapped, setSwapped] = useState(false); // one took the other's place, so it comes in with a move
   const saved = useContext(LibraryContext).items.length > 0;
   const [byImage, setByImage] = useState(null); // { file }, while searching by image
   const [choosing, setChoosing] = useState(false);
@@ -100,9 +102,12 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
     add(dropped);
   }
 
+  /** The projects and the Library both glide up to the same place, however much is in them. */
   function show(tab) {
+    if (Boolean(tab) !== Boolean(shelf)) setSwapped(true);
+    setOpened(true);
     setShelf(tab);
-    requestAnimationFrame(() => page.current.scrollTo({ top: list.current.offsetTop - 84, behavior: isCalm() ? 'auto' : 'smooth' }));
+    requestAnimationFrame(() => page.current.scrollTo({ top: page.current.scrollTop + list.current.getBoundingClientRect().top - 74, behavior: isCalm() ? 'auto' : 'smooth' }));
   }
 
   return (
@@ -157,7 +162,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
             </div>
           )}
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
-          <section ref={list}>
+          <section ref={list} data-opened={opened ? '' : undefined} data-swapped={swapped ? '' : undefined}>
             {shelf ? (
               <>
                 <h2>Library</h2>

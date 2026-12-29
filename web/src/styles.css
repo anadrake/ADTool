@@ -207,6 +207,10 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 .bar .accent { font-size: 16px; }
 .start .problem { max-width: 900px; margin: 16px auto 0; padding: 10px 20px; border-radius: 16px; background: var(--panel); }
 .start section { margin-top: 80px; }
+.start section[data-opened] { min-height: calc(100vh - 174px); }
+.start section[data-swapped] > * { animation: come-up .62s var(--smooth) backwards; }
+.start section[data-swapped] > :nth-child(n + 2) { animation-delay: 50ms; }
+@keyframes come-up { from { opacity: 0; translate: 0 34px; } }
 .start section > h2 { margin-bottom: 14px; font: 26px/29px var(--display); letter-spacing: .014em; text-align: center; }
 .links { position: fixed; top: 9px; right: 66px; z-index: 11; display: flex; gap: 4px; transition: opacity .3s, visibility 0s; }
 .links button, .see-more { height: 38px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; }
