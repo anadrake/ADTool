@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { SaveButton } from './Library.jsx';
+import { Making } from './Making.jsx';
 import { useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
@@ -104,6 +105,7 @@ function Small({ run, image, chosen, onClick }) {
   return (
     <button type="button" data-key={image.id} className={`small ${image.status}`} aria-label={label} aria-pressed={chosen} title={image.error} onClick={onClick}>
       {image.poster ? <Film image={asInput(run, image)}><img src={image.poster} alt="" style={{ aspectRatio: ratio(run) }} /></Film> : image.url && !isVideo(run) ? <img src={image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
+      <Making status={image.status} />
     </button>
   );
 }
@@ -113,7 +115,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   const [problem, setProblem] = useState('');
   const [ink, setInk] = useState('');
   const [drawing, setDrawing] = useState(false);
-  const wasWorking = useRef(image.status === 'working'); // then it comes into focus when it is done
+  const wasWorking = useRef(image.status === 'working'); // then a video plays by itself when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
   const video = isVideo(run);
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
@@ -128,12 +130,13 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   };
   return (
     <div className="large" data-key={image.id}>
-      <figure ref={marks.area} className={`${image.status} ${video ? 'is-video' : ''} ${wasWorking.current ? 'fresh' : ''}`}>
+      <figure ref={marks.area} className={`${image.status} ${video ? 'is-video' : ''}`}>
         {image.status === 'done' && video && <video src={image.url} poster={image.poster} controls loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} />}
-        {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
+        {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} style={{ aspectRatio: `auto ${ratio(run)}` }} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
-        {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">{video ? 'Making your video… This takes a minute or more' : 'Making your image…'}</p></div>}
+        {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }} />}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}
+        <Making status={image.status}><p role="status">{video ? 'Making your video… This takes a minute or more' : 'Making your image…'}</p></Making>
         {image.status === 'done' && (
           <>
             {version > 1 && <b>Version {version}</b>}
@@ -146,14 +149,12 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
           </>
         )}
       </figure>
-      {image.status !== 'working' && (
-        <div className="made-with">
-          {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
-          <i />
-          {run.boxes && <button type="button" className="quiet" title="Puts the canvas back as it was for this image" onClick={() => onBack(run)}>Use These Inputs</button>}
-          <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new result" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
-        </div>
-      )}
+      <div className="made-with" hidden={image.status === 'working'}>
+        {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
+        <i />
+        {run.boxes && <button type="button" className="quiet" title="Puts the canvas back as it was for this image" onClick={() => onBack(run)}>Use These Inputs</button>}
+        <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new result" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
+      </div>
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
       {problem && <small className="problem" role="alert">{problem}</small>}
       <form onSubmit={submit}>
