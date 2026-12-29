@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
+import { addFiles } from './api.js';
 import { SaveButton } from './Library.jsx';
 import { Making } from './Making.jsx';
 import { useGlide } from './motion.jsx';
-import { noteOn } from './project.js';
+import { isFilm, noteOn } from './project.js';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
-import { carry, Icon } from './ui.jsx';
+import { carried, carry, Icon, RemoveButton } from './ui.jsx';
 import { Film, Timeline } from './Video.jsx';
+import { fitting, mediaFor } from './video.js';
 import { zip } from './zip.js';
 
 /**
@@ -113,10 +115,12 @@ function Small({ run, image, chosen, onClick }) {
 
 function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNote, onPreview }) {
   // What was written and drawn here is kept with the project, also after it was sent.
-  const { text: change = '', ink = '' } = noteOn(project, image.id);
+  const { text: change = '', ink = '', media = [] } = noteOn(project, image.id);
   const setChange = (text) => onNote(image.id, { text });
   const setInk = (to) => onNote(image.id, { ink: to });
   const [problem, setProblem] = useState('');
+  const [adding, setAdding] = useState(0); // files on their way
+  const picker = useRef(null);
   const [drawing, setDrawing] = useState(false);
   const wasWorking = useRef(image.status === 'working'); // then a video plays by itself when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
@@ -125,13 +129,37 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
   const asked = askedFor(runs, run);
-  const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
+  const stuck = busy || adding > 0 || (!change.trim() && !ink) || image.status !== 'done';
 
   // Dragging a finished image onto the canvas makes it an input like any other.
   const drag = (e) => carry(e, asInput(run, image));
+  const attach = (more) => onNote(image.id, ({ media: now = [] }) => ({ media: [...new Map([...now, ...more].map((i) => [i.id, i])).values()] }));
+  const add = async (files) => {
+    setProblem('');
+    let count = 0;
+    try {
+      if (!video && files.every((f) => f.type.startsWith('video/'))) throw new Error('A note on an image takes images only');
+      const fit = fitting(files, video ? 'video' : 'image');
+      count = fit.length;
+      setAdding((n) => n + count);
+      attach(await addFiles(fit));
+    } catch (err) {
+      setProblem(err.message);
+    }
+    setAdding((n) => n - count);
+  };
+  // Files, or an image from the search, the canvas or another result
+  const drop = (e) => {
+    const one = carried(e);
+    if (!one && !e.dataTransfer.files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (one) attach([one]);
+    else add([...e.dataTransfer.files]);
+  };
   const submit = async (e) => {
     e.preventDefault();
-    setProblem((await onEdit(run, image, change.trim(), ink)) ?? '');
+    setProblem((await onEdit(run, image, change.trim(), ink, media)) ?? '');
   };
   return (
     <div className="large" data-key={image.id}>
@@ -164,12 +192,30 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
       {problem && <small className="problem" role="alert">{problem}</small>}
       {asked.length > 0 && <ol className="asked" aria-label="Your notes so far">{asked.map(({ id, version: v, note }) => <li key={id}><b>Version {v}</b> {note}</li>)}</ol>}
-      <form onSubmit={submit}>
+      <form
+        onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={drop}
+        onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); add([...e.clipboardData.files]); } }}
+      >
+        {(media.length > 0 || adding > 0) && (
+          <ul className="taken" aria-label="Added to your note">
+            {media.map((i) => (
+              <li key={i.id}>
+                <img src={i.thumbUrl} alt={i.title} title={isFilm(i) ? `${i.title}. A change can only use a still picture of a video` : i.title} />
+                <RemoveButton label={`Remove ${i.title}`} size={9} onClick={() => onNote(image.id, ({ media: now = [] }) => ({ media: now.filter((m) => m.id !== i.id) }))} />
+              </li>
+            ))}
+            {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
+          </ul>
+        )}
         <textarea
-          aria-label="What should change" placeholder={ink ? 'Say what should change there' : 'Say what should change'} title="Command + Return makes the image" value={change} disabled={image.status !== 'done'}
+          aria-label="What should change" placeholder={media.length ? 'Say what to use from it, and where' : ink ? 'Say what should change there' : 'Say what should change'} title="Command + Return makes the image" value={change} disabled={image.status !== 'done'}
           onChange={(e) => setChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !stuck && e.currentTarget.form.requestSubmit()}
         />
-        <button className="accent" disabled={stuck}>Generate</button>
+        <div>
+          <button type="button" className="round" disabled={image.status !== 'done'} aria-label={video ? 'Add images or videos' : 'Add images'} title={`${video ? 'Add images or videos' : 'Add images'} to your note, or drop them here`} onClick={() => picker.current.click()}><Icon name="plus" size={19} weight={2} /></button>
+          <input ref={picker} type="file" hidden accept={mediaFor(video ? 'video' : 'image')} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+          <button className="accent" disabled={stuck}>Generate</button>
+        </div>
       </form>
     </div>
   );

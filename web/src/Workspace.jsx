@@ -218,14 +218,22 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     if (!open.canvas) panels.toggle('canvas');
   };
   // `ink` is what was drawn on the image, if anything. The model then also gets a copy with the marks on it.
-  async function edit(from, image, words, ink) {
+  // `media` is what was added to the note. Google takes no second video for a change, so a video counts as its still picture.
+  async function edit(from, image, words, ink, media) {
     const what = from.kind === 'video' ? 'video' : 'image';
-    const request = { model: settingsFor(what).model, count: 1, shape: from.shape, size: from.size, seconds: from.seconds, parent: image.id, note: words || 'Your drawing' };
-    if (!ink) return begin({ ...request, references: [asInput(from, image)], prompt: `Edit the attached ${what}: ${words}\n\nKeep everything else in the ${what} the same.` });
     try {
+      const marked = ink ? [await markImage(image.url, ink)] : [];
+      const added = await Promise.all(media.map((m) => asReference({ ...m, moving: false })));
+      const which = marked.length || (added.length && what === 'image') ? 'the first image' : `the attached ${what}`;
       return await begin({
-        ...request, references: [asInput(from, image), await markImage(image.url, ink)],
-        prompt: `Edit the first image: ${words || 'make the change that the marks show'}\n\nThe second image is the same picture with bright pink marks drawn on it. They show where to make the change, and roughly its shape. Leave the marks themselves out of the result, and keep everything else in the first image the same.`,
+        model: settingsFor(what).model, count: 1, shape: from.shape, size: from.size, seconds: from.seconds, parent: image.id, note: words || 'Your drawing',
+        references: [asInput(from, image), ...marked, ...added],
+        prompt: [
+          `Edit ${which}: ${words || 'make the change that the marks show'}`,
+          marked.length && 'The second image is the same picture with bright pink marks drawn on it. They show where to make the change, and roughly its shape. Leave the marks themselves out of the result.',
+          added.length && `The ${what === 'video' ? 'attached' : 'other'} ${added.length > 1 ? 'images are references' : 'image is a reference'} for this change. Take from ${added.length > 1 ? 'them' : 'it'} only what the change asks for.`,
+          `Keep everything else in ${which === 'the first image' ? which : `the ${what}`} the same.`,
+        ].filter(Boolean).join('\n\n'),
       });
     } catch (err) {
       return err.message;

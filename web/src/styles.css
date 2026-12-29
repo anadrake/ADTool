@@ -569,10 +569,13 @@ button.quiet:disabled { opacity: .5; }
 .made-with i { flex: 1 0 0; }
 .large small { color: var(--quiet); font-size: 14px; }
 .large small.problem { color: var(--bad); }
-.large form { flex: none; display: flex; align-items: flex-end; height: 114px; border-radius: 20px; background: var(--ct); transition: background-color .16s; }
+.large form { flex: none; display: flex; flex-direction: column; min-height: 118px; padding: 0 9px 9px; border-radius: 20px; background: var(--ct); transition: background-color .16s; }
 .large form:focus-within { background: var(--ct-hover); }
-.large textarea { flex: 1; align-self: stretch; min-width: 0; padding: 15px 18px; border: 0; background: none; font-size: 16px; line-height: 1.4; resize: none; }
-.large form .accent { height: 44px; margin: 0 9px 9px 0; }
+.large textarea { flex: 1 0 60px; min-width: 0; padding: 13px 9px 4px; border: 0; background: none; font-size: 16px; line-height: 1.4; resize: none; }
+.large form > div { display: flex; justify-content: space-between; }
+.large form .round { width: 44px; height: 44px; }
+.large form .accent { height: 44px; margin: 0; }
+.large .taken { flex: none; max-width: 100%; margin: 4px 0 -8px; padding: 7px 7px 7px 3px; list-style: none; }
 
 /* Library */
 [data-look=light] :is(.searches > .library, .settings section) { --ct: rgb(54 36 104 / .08); --ct-hover: rgb(54 36 104 / .14); }
@@ -858,6 +861,9 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .output-menu .menu [aria-pressed=true] { background-color: var(--ct); }
 .canvas:has(.output-menu [aria-expanded=true]) .output-menu { z-index: 8; }
 .large figure.is-video { flex-direction: column; }
+/* A video keeps the room its controls need. In a low window the panel scrolls instead. */
+.shown:has(figure.is-video) { overflow: hidden auto; scrollbar-width: none; }
+.large figure.is-video { min-height: 150px; }
 .large figure > video { width: 100%; min-height: 0; max-height: 100%; border-radius: 12px; background: #000; object-fit: contain; }
 /* The player has its own controls at the bottom, so these sit at the top. */
 .large figure.is-video > :is(a, .save) { top: 12px; bottom: auto; }

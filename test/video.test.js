@@ -158,4 +158,7 @@ test('notes on a finished image or video stay with the project until they are em
   assert.deepEqual(noteOn(upgrade(JSON.parse(JSON.stringify(noted))), 'a'), { text: 'Slower', ink: 'M1 1L2 2' });
   assert.deepEqual(noteOn(restore(noted, newProject()), 'a').text, 'Slower'); // Undo on the canvas leaves them alone.
   assert.deepEqual(setNote(setNote(noted, 'a', { text: '' }), 'a', { ink: '' }).notes, {});
+  const withMedia = setNote(newProject(), 'a', ({ media = [] }) => ({ media: [...media, { id: 'm' }] }));
+  assert.equal(noteOn(withMedia, 'a').media.length, 1);
+  assert.deepEqual(setNote(withMedia, 'a', { media: [] }).notes, {});
 });

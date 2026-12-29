@@ -300,12 +300,12 @@ export const bringBack = (p, { boxes, model, shape, size, images, kind = 'image'
 };
 
 const NOTHING = {};
-/** What someone wrote and drew on a finished image or video: { text, ink } */
+/** What someone wrote, drew and added on a finished image or video: { text, ink, media } */
 export const noteOn = (p, imageId) => p.notes?.[imageId] ?? NOTHING;
 export function setNote(p, imageId, change) {
   const { [imageId]: before, ...others } = p.notes ?? {};
-  const note = { ...before, ...change };
-  return { ...p, notes: note.text || note.ink ? { ...others, [imageId]: note } : others };
+  const note = { ...before, ...(typeof change === 'function' ? change(before ?? NOTHING) : change) };
+  return { ...p, notes: note.text || note.ink || note.media?.length ? { ...others, [imageId]: note } : others };
 }
 
 /** The boxes that would be used: all with something in them. */
