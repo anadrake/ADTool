@@ -7,7 +7,7 @@ const online = (file) => fileURLToPath(new URL(`web/demo/${file}`, import.meta.u
 const OUT = fileURLToPath(new URL('dist-demo/', import.meta.url));
 
 // Visitors keep their keys in this page, so it only ever runs its own code.
-const RULES = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; connect-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+const RULES = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 /**
  * The online version for GitHub Pages: the same app without a server, see web/demo/ask.js. Build it with

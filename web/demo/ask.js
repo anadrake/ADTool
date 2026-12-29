@@ -109,6 +109,38 @@ export async function ask(url, { method = 'GET', body } = {}) {
   }
 }
 
+// The Internet Archive has a second address for each file, which a page may read. It can't skip ahead in it, though,
+// so the start of the film is loaded first. A film that is still coming after this much is used as far as it got.
+const MOST = 80_000_000;
+const LONGEST = 60_000;
+let film; // The last one, because choosing other seconds of it is common.
+
+/** An address of a video that the page may read. */
+export async function readable(src) {
+  if (!src.startsWith('https://archive.org/download/')) return src;
+  if (film?.src === src) return film.url;
+  const stop = AbortSignal.timeout(LONGEST);
+  const res = await fetch(src.replace('/download/', '/cors/'), { signal: stop });
+  if (!res.ok) throw new Error('This video could not be read');
+  const parts = [];
+  let size = 0;
+  const reader = res.body.getReader();
+  try {
+    while (size < MOST) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      size += value.length;
+    }
+    if (size >= MOST) reader.cancel().catch(() => {});
+  } catch (err) {
+    if (!stop.aborted || !size) throw err;
+  }
+  if (film) URL.revokeObjectURL(film.url);
+  film = { src, url: URL.createObjectURL(new Blob(parts, { type: 'video/mp4' })) };
+  return film.url;
+}
+
 /** Downloads everything as one file. */
 export async function saveBackup(e) {
   e.preventDefault();

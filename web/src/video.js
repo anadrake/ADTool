@@ -1,5 +1,5 @@
 // Reading videos in the page: a still picture of one, and a few seconds of it that a model can use as a reference.
-import { ask } from './ask.js';
+import { ask, readable } from './ask.js';
 
 /** What the file pickers take. */
 export const PICTURES = 'image/jpeg,image/png,image/webp';
@@ -60,15 +60,12 @@ export async function makeStill(src, at = 0.1) {
 }
 
 const RECORDINGS = ['video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-// These places let a page show their videos but not read them, so the app passes them on. The online version has no server for that.
-const THROUGH = /^https:\/\/([\w-]+\.)*(archive\.org|pexels\.com)\//;
-const readable = (src) => (THROUGH.test(src) ? `/far?url=${encodeURIComponent(src)}` : src);
-
 /** Stores the few seconds of a video that a model may see. This takes as long as they last. */
 export async function cutClip({ video: whole, clip, from = 0, duration }) {
   // A short one of your own goes as it is.
   if (whole?.startsWith('/files/') && duration && duration <= CLIP) return whole;
-  const video = await openVideo(readable(whole ?? clip), from);
+  const src = await readable(whole ?? clip);
+  const video = await openVideo(src, from);
   try {
     const canvas = canvasFor(video);
     const paint = canvas.getContext('2d');

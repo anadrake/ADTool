@@ -2,19 +2,20 @@
 
 Find references, collect them on a canvas and make images from them. Use it online, or run it on your own computer.
 
-**[Open it online](https://anadrake.github.io/ADTool/)**. It searches the museums live. To make images, add your own key in Settings. There is no server: keys, projects and pictures are kept only in your browser, and each key goes only to the service it belongs to.
+**[Open it online](https://anadrake.github.io/ADTool/)**. It searches museums and film archives live. To make images and videos, add your own key in Settings. There is no server: keys, projects and pictures are kept only in your browser, and each key goes only to the service it belongs to.
 
-This version searches museums only, and shows works that are marked public domain or CC0. Pinterest, Google Images, Instagram and Behance are greyed out. You can add images from your own computer, and you make images with your own key.
+This version searches museums, and two film archives for videos (the Internet Archive and Wikimedia Commons). It shows only works that are marked public domain or CC0. Pinterest, Google Images, Instagram and Behance are greyed out. You can add images and videos from your own computer, and you make new ones with your own key.
 
 ## Online or on your computer
 
 Both are the same app. Online, a few things work differently because everything happens in the page:
 
 - Clearing your browser's data also clears your projects and keys. Save a backup in Settings now and then.
-- Images are only finished while the page is open, and it works in one tab at a time.
+- Images and videos are only finished while the page is open, and it works in one tab at a time.
 - The Smithsonian isn't available, because it doesn't accept keys from a page.
 - More Like This shows what the museums return without sorting it by look.
 - Some museums let a page show their pictures but not read them. For those, the image model gets the picture's web address instead.
+- A film from the Internet Archive loads from its start before a few seconds of it can be a moving reference, so that takes up to a minute. If the part you chose lies too far in, the model gets a still picture.
 
 Anyone who can use your browser profile can use the keys you save there, so don't add them on a shared computer. A key with a spending limit is safest.
 

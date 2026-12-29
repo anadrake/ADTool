@@ -11,3 +11,8 @@ export const saveBackup = undefined;
 /** Comparing pictures needs a download the first time. */
 export const LIKE_WAIT = 'Looking for images like yours. The first time takes a minute or two…';
 export const KEPT = 'Keys are saved only on this computer.';
+
+// These places let a page show their videos but not read them, so the server passes them on.
+const THROUGH = /^https:\/\/([\w-]+\.)*(archive\.org|pexels\.com)\//;
+/** An address of a video that the page may read. */
+export const readable = (src) => (THROUGH.test(src) ? `/far?url=${encodeURIComponent(src)}` : src);

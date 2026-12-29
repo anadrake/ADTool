@@ -26,7 +26,7 @@ async function loadPicture(image, store, { fetch = globalThis.fetch, accept = Ob
   const copies = [...new Set([image.imageUrl, image.thumbUrl])];
   for (const url of smallFirst ? copies.reverse() : copies) {
     try {
-      const bytes = url.startsWith('/files/') ? (await store.readFile(url.slice(7))).bytes : await download(url, fetch, maxBytes, patience);
+      const bytes = url.startsWith('/files/') ? (await store.readFile(url.slice(7))).bytes : await download(byAddress ? url.replace('https://archive.org/download/', 'https://archive.org/cors/') : url, fetch, maxBytes, patience);
       const type = bytes && MIME[imageType(bytes)];
       if (accept.includes(type) && bytes.length <= maxBytes) return { type, bytes };
     } catch {
