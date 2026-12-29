@@ -325,12 +325,11 @@ body.resizing .workspace { transition: none; }
 .open:focus-visible { outline-offset: -3px; }
 .tile img { display: block; width: 100%; min-height: 40px; object-fit: cover; transition: opacity .15s; }
 .tile .round { width: 38px; height: 38px; background: rgb(9 7 13 / .88); box-shadow: none; color: #fff; }
-.tile .add, .tile .mark { position: absolute; top: 7px; opacity: 0; transition: opacity .12s; }
+.tile .add { position: absolute; top: 7px; opacity: 0; transition: opacity .12s; }
 .tile .add { right: 7px; }
-.tile .mark { left: 7px; z-index: 1; }
 :is(.tile, .box) .like { position: absolute; bottom: 7px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 99px; background: rgb(9 7 13 / .88); font-size: 14px; font-weight: 600; white-space: nowrap; color: #fff; opacity: 0; transition: opacity .12s; }
 @container (max-width: 150px) { .tile .like { gap: 0; padding: 0 9px; font-size: 0; } }
-.tile:hover .like, .box:hover .like, .box .like:focus-visible, .tile:has(:focus-visible) .like, .tile:hover .add, .tile:hover .mark, .tile:has(:focus-visible) .add, .tile:has(:focus-visible) .mark, .added .add { opacity: 1; }
+.tile:hover .like, .box:hover .like, .box .like:focus-visible, .tile:has(:focus-visible) .like, .tile:hover .add, .tile:has(:focus-visible) .add, .added .add { opacity: 1; }
 .tile.added .add { background: var(--accent); color: var(--ink); }
 .status { padding: 12px 4px; color: var(--quiet); font-size: 15px; }
 .status:empty { display: none; }
@@ -786,7 +785,7 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .tile.new { animation: rise .7s var(--smooth) backwards; }
 .box.new { animation: pop .62s var(--bouncy); }
 .box li.new { animation: pop .62s var(--bouncy); }
-.tile .add, .tile .mark, .tile .like { transition: opacity .16s, background-color .16s, scale .5s var(--bouncy), var(--inking); }
+.tile .add, .tile .like { transition: opacity .16s, background-color .16s, scale .5s var(--bouncy), var(--inking); }
 .tile.added .add { animation: tick .5s var(--quick); }
 @keyframes tick { 30% { scale: 1.18; } }
 .tile img { transition: opacity .2s, filter .4s; }
@@ -926,7 +925,7 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 :is(.card, .small, .shelf button, .ready button, .box .open, .folded) img { transition: filter .4s, opacity .16s; }
 :is(.tile, .card, .small, .shelf button, .ready button, .box .open, .folded):hover img { filter: brightness(1.06); }
 
-@media (hover: none) { .border span, .rail .remove, .more-menu > .round, .tile .like, .tile .add, .tile .mark, .box .like, .box li .remove { opacity: 1; } }
+@media (hover: none) { .border span, .rail .remove, .more-menu > .round, .tile .like, .tile .add, .box .like, .box li .remove { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
   .toast.gone { animation: fade-away 0s 25s forwards !important; }

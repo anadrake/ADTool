@@ -6,7 +6,7 @@ import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
-import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isFilm, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, setKind, startSearch, toggleImage, visible } from './project.js';
+import { editSearch, hasRun, inUse, isAdded, isEdited, isFilm, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, setKind, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
@@ -99,7 +99,6 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
                     if (!isAdded(project, image.id)) fly(e.currentTarget.parentElement.querySelector('img'), () => document.querySelector(`.box [data-key="${CSS.escape(image.id)}"] img`));
                     change((p) => toggleImage(p, image));
                   }}
-                  onDrop={() => change((p) => dropImage(p, image))}
                   onLike={() => change((p) => searchLike(p, image))}
                   onOpen={(e) => onPreview(images, images.indexOf(image), e)}
                 />
@@ -122,7 +121,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
   );
 }
 
-function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) {
+function Tile({ image, order, searchId, added, onAdd, onLike, onOpen }) {
   const first = useFirst(`${searchId} ${image.id}`);
   return (
     <div
@@ -132,8 +131,7 @@ function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) 
       <button type="button" className="open" aria-label={`Open ${image.title}`} onClick={onOpen}>
         <Picture image={image} loading="lazy" style={image.width && image.height ? { aspectRatio: `${image.width} / ${image.height}` } : undefined} />
       </button>
-      <RemoveButton className="mark" label="Remove from this search" onClick={onDrop} />
-      <button type="button" className="round add" aria-label={added ? 'Take off the canvas' : 'Add to the canvas'} title={added ? 'Take off the canvas' : 'Add to the canvas, or drag it there'} aria-pressed={added} onClick={onAdd}><Icon name="check" weight={2.6} /></button>
+      <button type="button" className="round add" aria-label={added ? 'Take off the canvas' : 'Add to the canvas'} title={added ? 'Take off the canvas' : 'Add to the canvas, or drag it there'} aria-pressed={added} onClick={onAdd}><Icon name="plus" weight={2.4} /></button>
       <button type="button" className="like" title={isFilm(image) ? `Finds images like this frame. ${LIKE_HINT}` : LIKE_HINT} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
     </div>
   );
