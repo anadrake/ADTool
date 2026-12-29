@@ -1,10 +1,9 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
+import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
 import { isCalm, Presence, useGlide } from './motion.jsx';
-import { moveRibbon } from './ribbon.js';
-import ribbon from './ribbon.webp';
 import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
@@ -14,8 +13,8 @@ const WAYS = [
 ];
 const PAGE = 60; // projects shown before See More
 
-export function Start({ error, onBegin, onOpen, onDelete }) {
-  const [way, setWay] = useState('prompt');
+export function Start({ look, error, onBegin, onOpen, onDelete }) {
+  const [way, setWay] = useState('search');
   const [before, setBefore] = useState(''); // the way that was open until now, so its word can leave
   const [text, setText] = useState('');
   const [images, setImages] = useState([]); // added to the prompt
@@ -28,6 +27,7 @@ export function Start({ error, onBegin, onOpen, onDelete }) {
   const saved = useContext(LibraryContext).items.length > 0;
   const [byImage, setByImage] = useState(null); // { file }, while searching by image
   const [choosing, setChoosing] = useState(false);
+  const canvas = useRef(null);
   const page = useRef(null);
   const files = useRef(null);
   const list = useRef(null);
@@ -35,7 +35,7 @@ export function Start({ error, onBegin, onOpen, onDelete }) {
   const first = useFirst('start'); // coming back is quicker
   const over = useFilesOver();
 
-  useEffect(() => moveRibbon(page.current), []);
+  useEffect(() => moveBackground(canvas.current, look), [look]);
   useEffect(() => {
     listProjects().then(setProjects, (err) => setProblem(err.message));
   }, []);
@@ -107,14 +107,13 @@ export function Start({ error, onBegin, onOpen, onDelete }) {
 
   return (
     <div className={`start ${first ? 'first' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
-      <div className="behind" aria-hidden="true">
-        {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
-      </div>
-      <img className="ribbon" src={ribbon} alt="" draggable={false} />
-      <div className="veil" />
+      <canvas key={look} ref={canvas} aria-hidden="true" width="1440" height="900" />
       <main>
         <h1>I want to make <MakePicker open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>
+          <div className="behind" aria-hidden="true">
+            {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
+          </div>
           <div className="ways" role="group" aria-label="Start with">
             {WAYS.map((w) => (
               <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
@@ -150,7 +149,7 @@ export function Start({ error, onBegin, onOpen, onDelete }) {
                 <input
                   ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? "Describe what you're looking for" : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
+                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? "Or describe what you're looking for" : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
