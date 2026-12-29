@@ -2,17 +2,18 @@ import { useRef, useState } from 'react';
 import { SaveButton } from './Library.jsx';
 import { Making } from './Making.jsx';
 import { useGlide } from './motion.jsx';
+import { noteOn } from './project.js';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
-import { Film, playOrPause, Timeline } from './Video.jsx';
+import { Film, Timeline } from './Video.jsx';
 import { zip } from './zip.js';
 
 /**
  * Finished images: one large, the rest small beside it.
  * mode: 'open' beside other panels, 'shut' as a strip, or 'full' with the window to itself.
  */
-export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack, onPreview }) {
+export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack, onNote, onPreview }) {
   const all = runs.flatMap((run) => run.images.map((image) => ({ run, image })));
   const current = all.find((x) => x.image.id === chosen) ?? all[0];
   const thumb = ({ run, image }) => <Small key={image.id} run={run} image={image} chosen={image === current?.image} onClick={() => onChoose(image.id)} />;
@@ -51,7 +52,7 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
             </section>
           ))}
         </div></div>
-        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} onPreview={preview} />}</div>
+        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} onNote={onNote} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} onPreview={preview} />}</div>
       </aside>
       <aside className="strip-pane" aria-label="Output, folded" inert={!shut}>
         <PanelButton panel="output" open={false} panels={panels} />
@@ -110,10 +111,12 @@ function Small({ run, image, chosen, onClick }) {
   );
 }
 
-function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPreview }) {
-  const [change, setChange] = useState('');
+function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNote, onPreview }) {
+  // What was written and drawn here is kept with the project, also after it was sent.
+  const { text: change = '', ink = '' } = noteOn(project, image.id);
+  const setChange = (text) => onNote(image.id, { text });
+  const setInk = (to) => onNote(image.id, { ink: to });
   const [problem, setProblem] = useState('');
-  const [ink, setInk] = useState('');
   const [drawing, setDrawing] = useState(false);
   const wasWorking = useRef(image.status === 'working'); // then a video plays by itself when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
@@ -121,6 +124,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   const [player, setPlayer] = useState(null);
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
+  const asked = askedFor(runs, run);
   const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
 
   // Dragging a finished image onto the canvas makes it an input like any other.
@@ -132,7 +136,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   return (
     <div className="large" data-key={image.id}>
       <figure ref={marks.area} className={`${image.status} ${video ? 'is-video' : ''}`}>
-        {image.status === 'done' && video && <video ref={setPlayer} src={image.url} poster={image.poster} loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} onClick={(e) => playOrPause(e.currentTarget)} />}
+        {image.status === 'done' && video && <video ref={setPlayer} src={image.url} poster={image.poster} controls loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} />}
         {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} style={{ aspectRatio: `auto ${ratio(run)}` }} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }} />}
@@ -159,6 +163,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
       </div>
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
       {problem && <small className="problem" role="alert">{problem}</small>}
+      {asked.length > 0 && <ol className="asked" aria-label="Your notes so far">{asked.map(({ id, version: v, note }) => <li key={id}><b>Version {v}</b> {note}</li>)}</ol>}
       <form onSubmit={submit}>
         <textarea
           aria-label="What should change" placeholder={ink ? 'Say what should change there' : 'Say what should change'} title="Command + Return makes the image" value={change} disabled={image.status !== 'done'}
@@ -198,6 +203,15 @@ export function asInput(run, image) {
   const film = isVideo(run) && { video: image.url, duration: run.seconds, from: 0 };
   const still = film ? image.poster : image.url;
   return { ...film, id: `made:${image.id}`, title: run.note || (film ? 'Generated video' : 'Generated image'), thumbUrl: still, imageUrl: still, pageUrl: '', source: 'Made here', artist: null, license: null, width: null, height: null };
+}
+
+/** The notes that led to this version, the first one first. */
+export function askedFor(runs, run) {
+  const notes = [];
+  for (let at = run; at?.parent; at = runs.find((r) => r.images.some((i) => i.id === at.parent))) {
+    if (at.note) notes.unshift({ id: at.id, version: versionOf(runs, at.images[0].id), note: at.note });
+  }
+  return notes;
 }
 
 /** The first image is version 1. Edits of it, or of its edits, count up in the order they were made. */

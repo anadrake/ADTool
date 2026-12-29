@@ -861,18 +861,9 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 .large figure > video { width: 100%; min-height: 0; max-height: 100%; border-radius: 12px; background: #000; object-fit: contain; }
 /* The player has its own controls at the bottom, so these sit at the top. */
 .large figure.is-video > :is(a, .save) { top: 12px; bottom: auto; }
-.large figure > video { cursor: pointer; }
-.timeline { flex: none; container: timeline / inline-size; --at: 0; }
-.timeline > div { display: flex; align-items: center; gap: 8px; }
-.timeline .round { flex: none; width: 42px; height: 42px; background: var(--ct); }
-.timeline time { flex: none; min-width: 74px; color: var(--quiet); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
-/* With little room the frames get the whole width, and the buttons go below them. */
-@container timeline (max-width: 420px) {
-  .timeline > div { flex-wrap: wrap; row-gap: 10px; }
-  .timeline .frames { order: -1; flex-basis: 100%; height: 40px; }
-  .timeline time { margin-right: auto; }
-}
-.frames { position: relative; flex: 1; min-width: 60px; height: 48px; border-radius: 10px; background: var(--ct); cursor: ew-resize; touch-action: none; }
+.frames { --at: 0; position: relative; flex: none; height: 48px; border-radius: 10px; background: var(--ct); cursor: ew-resize; touch-action: none; }
+.asked { display: grid; flex: none; gap: 4px; max-height: 96px; margin: 0; padding: 0; overflow-y: auto; list-style: none; color: var(--quiet); font-size: 14px; line-height: 1.4; }
+.asked b { color: var(--fg); font-weight: 600; }
 .frames canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
 /* What is still to come is paler, and the line shows where the video is. */
 .frames::after { content: ''; position: absolute; inset: 0 0 0 calc(var(--at) * 100%); border-radius: 0 10px 10px 0; background: var(--solid, #fff); opacity: .5; pointer-events: none; }

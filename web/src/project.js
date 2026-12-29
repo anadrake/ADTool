@@ -299,6 +299,15 @@ export const bringBack = (p, { boxes, model, shape, size, images, kind = 'image'
   return { ...p, boxes, make: kind, [slot]: { ...p[slot], model, shape, size, count: images.length, ...(seconds && { seconds }) } };
 };
 
+const NOTHING = {};
+/** What someone wrote and drew on a finished image or video: { text, ink } */
+export const noteOn = (p, imageId) => p.notes?.[imageId] ?? NOTHING;
+export function setNote(p, imageId, change) {
+  const { [imageId]: before, ...others } = p.notes ?? {};
+  const note = { ...before, ...change };
+  return { ...p, notes: note.text || note.ink ? { ...others, [imageId]: note } : others };
+}
+
 /** The boxes that would be used: all with something in them. */
 export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isPalette(b) ? b.colors.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
 

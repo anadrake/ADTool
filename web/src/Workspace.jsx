@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, editImage, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isFilm, isGroup, makeOf, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, setMake, styleKey, toggleImage, UNNAMED } from './project.js';
+import { bringBack, editImage, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isFilm, isGroup, makeOf, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, setMake, setNote, styleKey, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { alreadyShown } from './ui.jsx';
@@ -319,7 +319,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       </div>
       {made && (
         <Output
-          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onEdit={edit} onAgain={again} onBack={goBack}
+          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onNote={(id, note) => update((p) => setNote(p, id, note))} onEdit={edit} onAgain={again} onBack={goBack}
           onOpen={() => panels.toggle('output')} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         />
       )}

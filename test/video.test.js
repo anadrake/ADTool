@@ -10,7 +10,7 @@ import { openRuns } from '../src/runs.js';
 import { searchImages } from '../src/search/index.js';
 import { openSite } from '../src/site.js';
 import { fitting } from '../web/src/video.js';
-import { addPrompt, addToPrompt, bringBack, heightOf, makeOf, newProject, putImage, recipeOf, searchOf, setKind, setMake, startSearch, toggleUse, widthOf } from '../web/src/project.js';
+import { addPrompt, addToPrompt, bringBack, heightOf, makeOf, newProject, putImage, recipeOf, searchOf, setKind, setMake, startSearch, toggleUse, widthOf, noteOn, restore, setNote, upgrade } from '../web/src/project.js';
 
 const MP4 = Buffer.from('\0\0\0\x18ftypisom and the rest', 'latin1');
 const PNG = Buffer.from('\x89PNG and the rest', 'latin1');
@@ -151,4 +151,11 @@ test('an image prompt takes images, a video prompt takes both', () => {
   assert.equal(fitting(files, 'image').length, 1);
   assert.equal(fitting(files, 'video').length, 2);
   assert.throws(() => fitting(files.slice(1), 'image'), /images only/);
+});
+
+test('notes on a finished image or video stay with the project until they are emptied', () => {
+  const noted = setNote(setNote(newProject('Notes'), 'a', { text: 'Slower' }), 'a', { ink: 'M1 1L2 2' });
+  assert.deepEqual(noteOn(upgrade(JSON.parse(JSON.stringify(noted))), 'a'), { text: 'Slower', ink: 'M1 1L2 2' });
+  assert.deepEqual(noteOn(restore(noted, newProject()), 'a').text, 'Slower'); // Undo on the canvas leaves them alone.
+  assert.deepEqual(setNote(setNote(noted, 'a', { text: '' }), 'a', { ink: '' }).notes, {});
 });

@@ -98,18 +98,15 @@ export function VideoPreview({ image, preview, project, onMove, onAdd, onFrom, o
   );
 }
 
-export const playOrPause = (video) => (video.paused ? video.play().catch(() => {}) : video.pause());
+const playOrPause = (video) => (video.paused ? video.play().catch(() => {}) : video.pause());
 
-/** Play, pause and a strip of the video's own frames to scrub through. It goes below the `video` it steers. */
+/** A strip of the video's own frames to scrub through. It goes below the `video` it steers. */
 export function Timeline({ video, src }) {
   const bar = useRef(null);
   const strip = useRef(null);
   const slider = useRef(null);
-  const time = useRef(null);
   const held = useRef(null); // while the strip is held: whether the video was playing
   const next = useRef(null); // where to go once the frame before it has arrived
-  const [playing, setPlaying] = useState(!video.paused);
-  const [muted, setMuted] = useState(video.muted);
 
   const show = (at) => {
     const length = video.duration || 0;
@@ -118,7 +115,6 @@ export function Timeline({ video, src }) {
     slider.current.max = length || 1;
     slider.current.value = at;
     slider.current.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
-    time.current.textContent = `${clock(at)} / ${clock(Math.round(length))}`;
   };
   useEffect(() => {
     let frame;
@@ -127,12 +123,9 @@ export function Timeline({ video, src }) {
       if (!video.paused) frame = requestAnimationFrame(follow);
     };
     const state = () => {
-      // Holding the strip only stops the video for a moment.
-      if (held.current === null) setPlaying(!video.paused);
       cancelAnimationFrame(frame);
       follow();
     };
-    const sound = () => setMuted(video.muted);
     const arrived = () => {
       if (next.current === null) {
         if (held.current === null) show(video.currentTime);
@@ -141,7 +134,7 @@ export function Timeline({ video, src }) {
       video.currentTime = next.current;
       next.current = null;
     };
-    const events = [['play', state], ['pause', state], ['loadedmetadata', state], ['seeked', arrived], ['volumechange', sound]];
+    const events = [['play', state], ['pause', state], ['loadedmetadata', state], ['seeked', arrived]];
     events.forEach(([name, on]) => video.addEventListener(name, on));
     state();
     return () => {
@@ -186,17 +179,11 @@ export function Timeline({ video, src }) {
     e.preventDefault();
   };
   return (
-    <div className="timeline" ref={bar}><div>
-      <button type="button" className="round" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={() => playOrPause(video)}><Icon name={playing ? 'pause' : 'play'} size={18} weight={2.2} /></button>
-      <div className="frames" onPointerDown={hold} onPointerMove={(e) => held.current !== null && follow(e)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-        <canvas ref={strip} aria-hidden="true" />
-        <i />
-        <input ref={slider} type="range" min="0" step="any" defaultValue="0" aria-label="Timeline" onInput={(e) => go(Number(e.currentTarget.value))} onKeyDown={keys} />
-      </div>
-      <time ref={time}>0:00</time>
-      <button type="button" className="round" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} title={muted ? 'Turn sound on' : 'Turn sound off'} onClick={() => { video.muted = !video.muted; }}><Icon name={muted ? 'muted' : 'sound'} size={18} /></button>
-      <button type="button" className="round" aria-label="Full screen" title="Full screen" onClick={() => (video.requestFullscreen ?? video.webkitEnterFullscreen)?.call(video)}><Icon name="expand" size={17} /></button>
-    </div></div>
+    <div className="frames" ref={bar} onPointerDown={hold} onPointerMove={(e) => held.current !== null && follow(e)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+      <canvas ref={strip} aria-hidden="true" />
+      <i />
+      <input ref={slider} type="range" min="0" step="any" defaultValue="0" aria-label="Timeline" onInput={(e) => go(Number(e.currentTarget.value))} onKeyDown={keys} />
+    </div>
   );
 }
 
