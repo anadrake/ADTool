@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
 import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
@@ -41,8 +41,11 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const files = useRef(null);
   const list = useRef(null);
   const input = useRef(null);
+  const tiles = useRef(null);
+  const [roomy, setRoomy] = useState(false); // the text box is a bit taller once you click into it or type
   const first = useFirst('start'); // coming back is quicker
   const over = useFilesOver();
+  const bar = usePour(tiles, WAYS.findIndex((w) => w.id === way));
 
   useEffect(() => moveBackground(canvas.current, look), [look]);
   useEffect(() => {
@@ -73,6 +76,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
     if (id === way) return;
     setProblem('');
     setBefore(way);
+    setRoomy(false);
     setWay(id);
   }
 
@@ -132,7 +136,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
           <div className="behind" aria-hidden="true">
             {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
           </div>
-          <div className="ways" role="group" aria-label="Start with">
+          <div className="ways" ref={tiles} role="group" aria-label="Start with">
             {WAYS.map((w) => (
               <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
                 <Icon name={w.icon} size={22} weight={2} />
@@ -141,11 +145,15 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
               </button>
             ))}
           </div>
-          {/* What is in the bar is made again for every tile, so it always comes in the same way. */}
+          {/* The bar gathers under the tile you pick and pours out of it again. What is in it is made again, so it comes in too. */}
           {way === 'blank' ? (
             <form key="go" className="lets-go" onSubmit={submit}><button className="accent">Let’s Go</button></form>
           ) : (
-            <div key="bar" className="bar" data-over={over ? '' : undefined}>
+            <div
+              key="bar" className="bar" ref={bar} data-over={over ? '' : undefined} data-roomy={roomy ? '' : undefined}
+              onClick={(e) => { if (!e.target.closest('button')) { setRoomy(true); input.current.focus(); } }}
+              onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setRoomy(false)}
+            >
               <form key={way} onSubmit={submit} onPaste={take}>
                 {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
                   <>
@@ -168,7 +176,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
                   ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
                   placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => { setText(e.target.value); setRoomy(true); }}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
               </form>
@@ -207,6 +215,33 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
       </Presence>
     </div>
   );
+}
+
+/** Moves the text box to the tile that was just picked, and out of it to its full width. Returns the box's ref. */
+function usePour(tiles, picked) {
+  const box = useRef(null);
+  const last = useRef({ picked });
+  useLayoutEffect(() => {
+    const { picked: before, motion } = last.current;
+    last.current = { picked };
+    const bar = box.current;
+    if (before === picked || !bar || isCalm()) return motion?.cancel();
+    const at = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.width]; };
+    const now = at(bar); // also when it is still on its way from the tile before
+    motion?.cancel();
+    const [left, width] = [bar.offsetLeft, bar.offsetWidth];
+    const start = bar.offsetParent.getBoundingClientRect().left + left; // not where it is seen, as it may be coming in
+    const from = start - parseFloat(getComputedStyle(bar).marginLeft);
+    const frame = ([x, w], more) => ({ marginLeft: `${x - from}px`, width: `${w}px`, maxWidth: 'none', translate: '0 0', ...more });
+    const [x, w] = at(tiles.current.children[picked]);
+    const small = Math.max(w, 210); // room for the buttons in it, on a phone
+    const tile = frame([Math.min(x, start + width - small), small], { translate: '0 -10px', easing: getComputedStyle(bar).getPropertyValue('--bouncy') });
+    const full = frame([start, width]);
+    const isNew = before === WAYS.length - 1; // there was only a button
+    last.current.motion = bar.animate(isNew ? [tile, full] : [frame(now, { easing: 'cubic-bezier(.5, 0, .3, 1)' }), { ...tile, offset: 0.28 }, full], isNew ? 700 : 920);
+    return undefined;
+  }, [tiles, picked]);
+  return box;
 }
 
 /** True while files from the computer are dragged over the window. */
