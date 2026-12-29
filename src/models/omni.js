@@ -58,6 +58,8 @@ export async function makeVideo({ prompt, references = [], shape, size, seconds,
         ...media.map((r) => ({ type: isVideo(r) ? 'video' : 'image', mime_type: r.type, ...(r.url ? { uri: r.url } : { data: r.bytes.toString('base64') }) })),
         { type: 'text', text: prompt },
       ],
+      // Without this, Google may take a lone reference video for one to change, or two pictures for a first and last frame.
+      ...(media.length && { generation_config: { video_config: { task: edit ? 'edit' : 'reference_to_video' } } }),
       // A changed video keeps its own shape and length.
       response_format: { type: 'video', resolution: size === '4K' ? '4k' : size, ...(!edit && { aspect_ratio: shape, duration: `${seconds}s` }) },
     }),
@@ -67,7 +69,13 @@ export async function makeVideo({ prompt, references = [], shape, size, seconds,
     const done = await waitFor(started, () => call('Google', job, { fetch, reasons, headers }), { every, busy: ['in_progress', 'queued'] });
     const parts = (done.steps ?? []).filter((s) => s.type === 'model_output').flatMap((s) => s.content ?? []);
     const video = parts.find((p) => p.type === 'video');
-    if (!video) throw new SearchError(parts.find((p) => p.text)?.text ?? done.error?.message ?? 'Google sent no video back. It may have refused the prompt or a reference');
+    if (!video) {
+      const { message, code } = done.errors?.[0] ?? done.error ?? {};
+      const why = parts.find((p) => p.text)?.text ?? message;
+      // Google's own words matter most here, so all but the media goes to the log.
+      if (!why) console.error('Gemini Omni sent no video:', JSON.stringify(done, (name, value) => (name === 'data' ? '…' : value)).slice(0, 4000));
+      throw new SearchError(why ?? `Google sent no video back (${code ?? done.status}). It may have refused the prompt or a reference`);
+    }
     const bytes = video.data ? Buffer.from(video.data, 'base64') : await download('Google', video.uri, { fetch, headers: { 'x-goog-api-key': key } });
     return { bytes, cost: estimate({ size, seconds }) };
   } finally {

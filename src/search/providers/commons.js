@@ -1,5 +1,5 @@
 import { hasWebSearch } from '../index.js';
-import { getJson } from '../http.js';
+import { getJson, SearchError } from '../http.js';
 
 export const id = 'commons';
 export const label = 'Wikimedia Commons';
@@ -19,6 +19,8 @@ export async function search({ query, page }, { env, fetch }) {
     prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: '480',
   });
   const data = await getJson(label, `https://commons.wikimedia.org/w/api.php?${params}`, { fetch });
+  // It answers a busy search with a 200 and this.
+  if (data.error) throw new SearchError(`${label} is too busy right now`);
   const files = Object.values(data.query?.pages ?? {}).sort((a, b) => a.index - b.index);
   return { results: files.map(toResult).filter(Boolean), hasMore: Boolean(data.continue?.gsroffset) };
 }

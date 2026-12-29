@@ -35,6 +35,7 @@ test('Gemini Omni gets images before videos, is asked until it is done, and forg
   assert.ok(cost > 0.34 && cost < 0.36);
   const [, , sent] = asked[0];
   assert.deepEqual(sent.input.map((i) => i.type), ['image', 'video', 'text']);
+  assert.equal(sent.generation_config.video_config.task, 'reference_to_video');
   assert.deepEqual(sent.response_format, { type: 'video', resolution: '720p', aspect_ratio: '9:16', duration: '5s' });
   assert.deepEqual(asked.at(-1).slice(0, 2), ['DELETE', 'interactions/job']);
 });
@@ -125,6 +126,8 @@ test('film archives answer with a file, a still from the same moment, and only f
     const file = (pageid, license) => ({ pageid, index: pageid, title: 'File:A dance.webm', videoinfo: [{ url: 'https://u/o.webm', thumburl: 'https://u/t.jpg', descriptionurl: 'https://c/p', duration: 9.6, width: 1920, height: 1080, extmetadata: { LicenseShortName: { value: license } }, derivatives: [{ src: 'https://u/480.webm', type: 'video/webm', height: 480 }, { src: 'https://u/1080.webm', type: 'video/webm', height: 1080 }] }] });
     return json({ query: { pages: { 1: file(1, 'CC BY-SA 4.0'), 2: file(2, 'Public domain') } } });
   };
+  const busy = async (url) => (url.includes('wikimedia') ? json({ error: { code: 'cirrussearch-too-busy-error' } }) : fetch(url));
+  assert.deepEqual((await searchImages({ query: 'dance', provider: 'films' }, { env: {}, fetch: busy })).unavailable, ['Wikimedia Commons']);
   const { results } = await searchImages({ query: 'dance', provider: 'films' }, { env: {}, fetch });
   assert.deepEqual(results.map((r) => r.id), ['archive:film', 'commons:2']);
   assert.deepEqual([results[0].video, results[0].from, results[0].thumbUrl.slice(-6)], ['https://archive.org/download/film/a%20big.mp4', 20, '20.jpg']);
