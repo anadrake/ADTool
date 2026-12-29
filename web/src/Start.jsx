@@ -41,11 +41,10 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const files = useRef(null);
   const list = useRef(null);
   const input = useRef(null);
-  const tiles = useRef(null);
   const [roomy, setRoomy] = useState(false); // the text box is a bit taller once you click into it or type
   const first = useFirst('start'); // coming back is quicker
   const over = useFilesOver();
-  const bar = usePour(tiles, WAYS.findIndex((w) => w.id === way));
+  const [bar, leaving] = useSlide(WAYS.findIndex((w) => w.id === way));
 
   useEffect(() => moveBackground(canvas.current, look), [look]);
   useEffect(() => {
@@ -75,6 +74,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   function choose(id) {
     if (id === way) return;
     setProblem('');
+    leaving();
     setBefore(way);
     setRoomy(false);
     setWay(id);
@@ -136,7 +136,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
           <div className="behind" aria-hidden="true">
             {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
           </div>
-          <div className="ways" ref={tiles} role="group" aria-label="Start with">
+          <div className="ways" role="group" aria-label="Start with">
             {WAYS.map((w) => (
               <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
                 <Icon name={w.icon} size={22} weight={2} />
@@ -145,43 +145,44 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
               </button>
             ))}
           </div>
-          {/* The bar gathers under the tile you pick and pours out of it again. What is in it is made again, so it comes in too. */}
-          {way === 'blank' ? (
-            <form key="go" className="lets-go" onSubmit={submit}><button className="accent">Let’s Go</button></form>
-          ) : (
-            <div
-              key="bar" className="bar" ref={bar} data-over={over ? '' : undefined} data-roomy={roomy ? '' : undefined}
-              onClick={(e) => { if (!e.target.closest('button')) { setRoomy(true); input.current.focus(); } }}
-              onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setRoomy(false)}
-            >
-              <form key={way} onSubmit={submit} onPaste={take}>
-                {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
-                  <>
-                    <button type="button" className="round by-image" aria-label={`Add ${media}`} title={`Add ${media} to your prompt, or drop them here`} onClick={() => files.current.click()}><Icon name="plus" size={20} weight={2} /></button>
-                    <input ref={files} type="file" hidden accept={mediaFor(make)} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
-                    {(images.length > 0 || adding > 0) && (
-                      <ul className="taken" aria-label="Added to your prompt">
-                        {images.map((image) => (
-                          <li key={image.id}>
-                            <img src={image.thumbUrl} alt={image.title} title={image.title} />
-                            <RemoveButton label={`Remove ${image.title}`} size={9} onClick={() => setImages((now) => now.filter((i) => i.id !== image.id))} />
-                          </li>
-                        ))}
-                        {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
-                      </ul>
-                    )}
-                  </>
-                )}
-                <input
-                  ref={input} autoFocus value={text}
-                  aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
-                  onChange={(e) => { setText(e.target.value); setRoomy(true); }}
-                />
-                <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
-              </form>
-            </div>
-          )}
+          {/* The bar stays while its words slide the way you moved. For Blank it closes around its button. */}
+          <div
+            className="bar" ref={bar} data-blank={way === 'blank' ? '' : undefined} data-over={over && way !== 'blank' ? '' : undefined} data-roomy={roomy ? '' : undefined}
+            onClick={(e) => { if (way !== 'blank' && !e.target.closest('button')) { setRoomy(true); input.current.focus(); } }}
+            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setRoomy(false)}
+          >
+            <i className="bar-glass" />
+            <form onSubmit={submit} onPaste={take}>
+              {way !== 'blank' && (
+                <div key={way} className="words">
+                  {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
+                    <>
+                      <button type="button" className="round by-image" aria-label={`Add ${media}`} title={`Add ${media} to your prompt, or drop them here`} onClick={() => files.current.click()}><Icon name="plus" size={20} weight={2} /></button>
+                      <input ref={files} type="file" hidden accept={mediaFor(make)} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+                      {(images.length > 0 || adding > 0) && (
+                        <ul className="taken" aria-label="Added to your prompt">
+                          {images.map((image) => (
+                            <li key={image.id}>
+                              <img src={image.thumbUrl} alt={image.title} title={image.title} />
+                              <RemoveButton label={`Remove ${image.title}`} size={9} onClick={() => setImages((now) => now.filter((i) => i.id !== image.id))} />
+                            </li>
+                          ))}
+                          {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                  <input
+                    ref={input} autoFocus value={text}
+                    aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
+                    placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
+                    onChange={(e) => { setText(e.target.value); setRoomy(true); }}
+                  />
+                </div>
+              )}
+              <button className="accent"><span key={way}>{way === 'blank' ? 'Let’s Go' : way === 'search' ? 'Search' : 'Start'}</span></button>
+            </form>
+          </div>
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
           <section ref={list} data-opened={opened ? '' : undefined} data-swapped={swapped ? '' : undefined}>
             {shelf ? (
@@ -217,31 +218,39 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   );
 }
 
-/** Moves the text box to the tile that was just picked, and out of it to its full width. Returns the box's ref. */
-function usePour(tiles, picked) {
+/**
+ * Slides the words in the text box left or right, the way you moved between the tiles.
+ * Returns the box's ref, and what to call right before another tile is picked.
+ */
+function useSlide(picked) {
   const box = useRef(null);
   const last = useRef({ picked });
+  const leaving = () => {
+    last.current.old = box.current.querySelector('.words:not(.old)')?.cloneNode(true);
+    last.current.button = box.current.querySelector('.accent').offsetWidth;
+  };
   useLayoutEffect(() => {
-    const { picked: before, motion } = last.current;
+    const { picked: before, old, button } = last.current;
     last.current = { picked };
-    const bar = box.current;
-    if (before === picked || !bar || isCalm()) return motion?.cancel();
-    const at = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.width]; };
-    const now = at(bar); // also when it is still on its way from the tile before
-    motion?.cancel();
-    const [left, width] = [bar.offsetLeft, bar.offsetWidth];
-    const start = bar.offsetParent.getBoundingClientRect().left + left; // not where it is seen, as it may be coming in
-    const from = start - parseFloat(getComputedStyle(bar).marginLeft);
-    const frame = ([x, w], more) => ({ marginLeft: `${x - from}px`, width: `${w}px`, maxWidth: 'none', translate: '0 0', ...more });
-    const [x, w] = at(tiles.current.children[picked]);
-    const small = Math.max(w, 210); // room for the buttons in it, on a phone
-    const tile = frame([Math.min(x, start + width - small), small], { translate: '0 -10px', easing: getComputedStyle(bar).getPropertyValue('--bouncy') });
-    const full = frame([start, width]);
-    const isNew = before === WAYS.length - 1; // there was only a button
-    last.current.motion = bar.animate(isNew ? [tile, full] : [frame(now, { easing: 'cubic-bezier(.5, 0, .3, 1)' }), { ...tile, offset: 0.28 }, full], isNew ? 700 : 920);
-    return undefined;
-  }, [tiles, picked]);
-  return box;
+    if (before === picked) return;
+    box.current.querySelectorAll('.old').forEach((el) => el.remove());
+    if (isCalm()) return;
+    const way = picked > before ? 1 : -1;
+    const slide = (el, frames, duration, delay = 0, more) => el.animate(frames, { duration, delay, easing: getComputedStyle(box.current).getPropertyValue('--smooth'), fill: 'backwards', ...more });
+    const accent = box.current.querySelector('.accent');
+    slide(accent, [{ width: `${button}px` }, { width: `${accent.offsetWidth}px` }], 500);
+    slide(accent.firstChild, [{ opacity: 0 }, { opacity: 1 }], 400, 80);
+    [...(box.current.querySelector('.words')?.children ?? [])].forEach((el, i) => {
+      slide(el, [{ translate: `${way * (i ? 240 : 190)}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], 760, old ? 40 : 220); // coming from Blank, the box opens first
+    });
+    if (!old) return;
+    old.classList.add('old');
+    old.inert = true;
+    old.ariaHidden = 'true';
+    accent.before(old);
+    slide(old, [{ translate: '0 0', opacity: 1 }, { translate: `${way * -150}px 0`, opacity: 0 }], 380, 0, { fill: 'both' }).finished.then(() => old.remove(), () => {});
+  }, [picked]);
+  return [box, leaving];
 }
 
 /** True while files from the computer are dragged over the window. */
