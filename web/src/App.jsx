@@ -34,11 +34,15 @@ export function App() {
   const here = useRef(null);
   here.current = project;
   const open = useCallback(async (id) => {
+    // Loading and changing the screen take a moment. Whoever has gone somewhere else by then stays there.
+    const current = () => idFromAddress() === id;
     try {
       const next = id ? upgrade(await api.loadProject(id)) : null;
-      changeScreen(() => setProject(next), !next ? 'home' : here.current ? 'fade' : 'open');
+      if (!current()) return;
+      if (next || here.current) changeScreen(() => current() && setProject(next), !next ? 'home' : here.current ? 'fade' : 'open');
       setError('');
     } catch (err) {
+      if (!current()) return;
       setProject(null);
       setError(err.message);
       if (err.status === 404) dropTab(id);
