@@ -273,7 +273,7 @@ function addBox(p, box, at) {
 
 /** Roughly how large a box is drawn, for finding room beside it. */
 export const widthOf = (box) => (isPalette(box) ? PALETTE_WIDTH : box.images && !isGroup(box) ? IMAGE_WIDTH : BOX_WIDTH);
-export const heightOf = (box) => (isPalette(box) ? 184 : isSketch(box) ? 330 : !box.images ? 214 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
+export const heightOf = (box) => (isPalette(box) ? 184 : isSketch(box) ? 330 : !box.images ? 190 : isGroup(box) ? 110 + Math.ceil(box.images.length / 3) * 140 : 230);
 
 const touches = (a, b) => a.x < b.x + widthOf(b) && b.x < a.x + widthOf(a) && a.y < b.y + heightOf(b) && b.y < a.y + heightOf(a);
 

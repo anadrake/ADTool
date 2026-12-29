@@ -6,7 +6,7 @@ import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
 import { Picker, Strips } from './Palette.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
-import { fitting, MEDIA, mediaFor, PICTURES } from './video.js';
+import { fitting, MEDIA, PICTURES } from './video.js';
 import { OutputMenu } from './Video.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
@@ -278,16 +278,10 @@ function Box({ data: { box, make, change, update, onAdd, onPreview, onMoreLike }
           {group && <button type="button" className="like nodrag" title={`For this whole group. ${LIKE_HINT}`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
         </>
       ) : palette ? <Palette box={box} change={change} update={update} /> : sketch ? <Sketch box={box} change={change} /> : (
-        <div className="writing">
-          <textarea
-            className="nodrag nowheel" aria-label="Prompt" placeholder={`Describe the ${make} you want`} value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))}
-            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); onAdd([...e.clipboardData.files], { prompt: box.id }); } }}
-          />
-          <label className="round nodrag" title={`Add ${make === 'video' ? 'images or videos' : 'images'} to your prompt, or drop them here`}>
-            <Icon name="plus" size={16} weight={2.2} />
-            <input type="file" aria-label={`Add ${make === 'video' ? 'images or videos' : 'images'} to this prompt`} accept={mediaFor(make)} multiple onChange={(e) => { onAdd([...e.target.files], { prompt: box.id }); e.target.value = ''; }} />
-          </label>
-        </div>
+        <textarea
+          className="nodrag nowheel" aria-label="Prompt" placeholder={`Describe the ${make} you want`} value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))}
+          onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); onAdd([...e.clipboardData.files], { prompt: box.id }); } }}
+        />
       )}
     </section>
   );
