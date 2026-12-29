@@ -60,9 +60,9 @@ async function addSamples({ store, runs }) {
 // The page gets an address it can show instead, and it is turned back before anything is saved.
 const shown = new Map(); // stored address: address for the page
 const stored = new Map(); // and the other way around
-const STORED = /\/files\/[a-f0-9]{64}\.(?:jpg|png|webp)/g;
+const STORED = /\/files\/[a-f0-9]{64}\.(?:jpg|png|webp|mp4|webm)/g;
 const SHOWN = /blob:https?:\/\/[^/"\s]+\/[a-f0-9-]{36}/g;
-const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
 
 async function forPage(answer) {
   const text = JSON.stringify(answer);

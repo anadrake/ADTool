@@ -1,5 +1,6 @@
 import { ask } from './ask.js';
 import { WEB_SEARCH } from './edition.js';
+import { makeStill } from './video.js';
 
 const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -22,6 +23,7 @@ export const connectModel = (id, key) => ask(`/api/models/${id}`, json('POST', {
 
 export const listRuns = (projectId) => ask(`/api/runs/${projectId}`);
 export const startRun = (projectId, request) => ask(`/api/runs/${projectId}`, json('POST', request));
+export const savePoster = (projectId, image, poster) => ask(`/api/runs/${projectId}`, json('PUT', { image, poster }));
 export const getUsage = () => ask('/api/usage');
 export const setLimit = (limit) => ask('/api/usage', json('POST', { limit }));
 
@@ -32,14 +34,28 @@ export const SOURCES = [
   { id: 'web', label: 'Google Images', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi' } },
   { id: 'instagram', label: 'Instagram', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi', site: 'instagram.com' } },
   { id: 'behance', label: 'Behance', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi', site: 'behance.net' } },
+  { id: 'films', kind: 'video', label: 'Film Archives', params: { provider: 'films' } },
+  { id: 'web-video', kind: 'video', label: 'Google Videos', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi-videos' } },
+  { id: 'pinterest-video', kind: 'video', label: 'Pinterest', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi-videos', site: 'pinterest.com' } },
+  { id: 'instagram-video', kind: 'video', label: 'Instagram', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi-videos', site: 'instagram.com' } },
+  { id: 'tiktok-video', kind: 'video', label: 'TikTok', web: true, off: !WEB_SEARCH, params: { provider: 'serpapi-videos', site: 'tiktok.com' } },
+  { id: 'pexels', kind: 'video', label: 'Pexels', off: !WEB_SEARCH, params: { provider: 'pexels' } },
 ];
+/** The places for one kind of search. */
+export const sourcesFor = (kind = 'image') => SOURCES.filter((s) => (s.kind ?? 'image') === kind);
 
 /** Sources whose service has no key yet. Normal web searches go through SerpApi, and More Like This through Serper. */
-export function lockedSources(models, like) {
+export function lockedSources(models, { like, kind } = {}) {
+  if (kind === 'video') {
+    // Serper has no moving previews, so it can't stand in here.
+    const missing = ['serpapi', 'pexels'].map((id) => models.find((m) => m.id === id)).filter((m) => m && !m.connected);
+    const ids = missing.flatMap((m) => (m.id === 'pexels' ? ['pexels'] : sourcesFor('video').filter((s) => s.web).map((s) => s.id)));
+    return { service: { label: missing.map((m) => m.label).join(' or ') }, ids };
+  }
   const service = models.find((m) => m.id === (like ? 'serper' : 'serpapi'));
   // Serper answers normal searches too when SerpApi can't.
   if (!like && models.some((m) => m.id === 'serper' && m.connected)) return { service, ids: [] };
-  return service && !service.connected ? { service, ids: SOURCES.filter((s) => s.web).map((s) => s.id) } : { service, ids: [] };
+  return service && !service.connected ? { service, ids: sourcesFor().filter((s) => s.web).map((s) => s.id) } : { service, ids: [] };
 }
 
 /** Asks every chosen source at once and mixes the answers, so no source fills the top. */
@@ -89,16 +105,23 @@ export function findLike(image, match, words, sourceIds, page) {
 /** One short line on what the images of a group have in common. */
 export const describeStyle = (images) => ask('/api/style', json('POST', { images: images.map(({ thumbUrl, imageUrl }) => ({ thumbUrl, imageUrl })) }));
 
-/** Copies picture files into the app and returns them as canvas images. */
+/** Copies picture and video files into the app and returns them as canvas images. */
 export async function addFiles(files) {
-  const pictures = [...files].filter((f) => f.type.startsWith('image/'));
-  if (!pictures.length) throw new Error('Use JPG, PNG or WebP images');
+  const pictures = [...files].filter((f) => /^(image|video)\//.test(f.type));
+  if (!pictures.length) throw new Error('Use JPG, PNG or WebP images, or MP4 or WebM videos');
   return Promise.all(pictures.map(async (file) => {
+    if (file.type.startsWith('video/')) return addVideo(file);
     const [{ url }, size] = await Promise.all([ask('/api/files', { method: 'POST', body: file }), measure(file)]);
     return {
       id: `file:${url}`, title: file.name, thumbUrl: url, imageUrl: url, pageUrl: '', source: 'Your image', artist: null, license: null, ...size,
     };
   }));
+}
+
+async function addVideo(file) {
+  const { url } = await ask('/api/files', { method: 'POST', body: file });
+  const { url: still, ...size } = await makeStill(url);
+  return { id: `file:${url}`, title: file.name, thumbUrl: still, imageUrl: still, pageUrl: '', source: 'Your video', artist: null, license: null, video: url, from: 0, ...size };
 }
 
 async function measure(file) {

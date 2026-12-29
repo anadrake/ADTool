@@ -5,7 +5,7 @@ import { fits, zip } from '../web/src/zip.js';
 import { SearchError } from './search/index.js';
 
 const FOLDERS = ['projects', 'runs', 'files'];
-const KEPT = /(?:^|\/)(?:(projects|runs)\/([a-z0-9-]{8,64})\.json|(files)\/([a-f0-9]{64}\.(?:jpg|png|webp))|(library)\.json)$/i;
+const KEPT = /(?:^|\/)(?:(projects|runs)\/([a-z0-9-]{8,64})\.json|(files)\/([a-f0-9]{64}\.(?:jpg|png|webp|mp4|webm))|(library)\.json)$/i;
 
 /** One file with every project, picture, result and saved thing. Keys are left out. */
 export function openBackup(folder, { store, runs, library }) {

@@ -1,4 +1,4 @@
-import { imageType } from './projects.js';
+import { imageType, videoType } from './projects.js';
 
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
@@ -9,7 +9,20 @@ const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
  * In a browser, some museums let the page show their pictures but not read them. Those come back as `url`
  * instead of `bytes`, and the model's service opens the address itself.
  */
-export async function loadReference(image, store, { fetch = globalThis.fetch, accept = Object.values(MIME), maxBytes = 4_000_000, smallFirst = false, patience = 20_000, byAddress = Boolean(globalThis.document) } = {}) {
+export async function loadReference(image, store, options) {
+  // A moving reference was cut to a few seconds and stored before the run started.
+  if (image.video) {
+    try {
+      const { bytes } = await store.readFile(image.video.slice(7));
+      return { type: `video/${videoType(bytes)}`, bytes };
+    } catch {
+      return null;
+    }
+  }
+  return loadPicture(image, store, options);
+}
+
+async function loadPicture(image, store, { fetch = globalThis.fetch, accept = Object.values(MIME), maxBytes = 4_000_000, smallFirst = false, patience = 20_000, byAddress = Boolean(globalThis.document) } = {}) {
   const copies = [...new Set([image.imageUrl, image.thumbUrl])];
   for (const url of smallFirst ? copies.reverse() : copies) {
     try {

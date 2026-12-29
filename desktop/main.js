@@ -43,7 +43,7 @@ async function start() {
   protocol.handle(SCHEME, async (request) => {
     answering += 1;
     try {
-      const { status, headers, body } = await respond({ method: request.method, url: new URL(request.url), read: (max) => readAll(request.body, max) });
+      const { status, headers, body } = await respond({ method: request.method, url: new URL(request.url), read: (max) => readAll(request.body, max), range: request.headers.get('range') });
       const whole = typeof body === 'string' || Buffer.isBuffer(body);
       return new Response(whole ? body : Readable.toWeb(Readable.from(body)), { status, headers });
     } finally {
@@ -135,8 +135,8 @@ async function quit(event) {
     asking = true;
     const { response } = await dialog.showMessageBox({
       type: 'warning',
-      message: 'Images are still being made',
-      detail: 'If you quit now, they are lost, but you may still pay for them.',
+      message: 'Something is still being made',
+      detail: 'If you quit now, it is lost, but you may still pay for it.',
       buttons: ['Keep AD Tool Open', 'Quit Anyway'],
       defaultId: 0,
       cancelId: 0,

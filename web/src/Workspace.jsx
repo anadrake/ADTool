@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutosave } from './App.jsx';
-import { describeStyle, findLike, listRuns, lockedSources, searchesLeft, searchSources, SOURCES, startRun } from './api.js';
+import { describeStyle, findLike, listRuns, lockedSources, savePoster, searchesLeft, searchSources, SOURCES, startRun } from './api.js';
 import { Canvas } from './Canvas.jsx';
-import { DEFAULT_SETTINGS, GenerateBar } from './Generate.jsx';
+import { DEFAULT_SETTINGS, DEFAULT_VIDEO, GenerateBar } from './Generate.jsx';
 import { Library } from './Library.jsx';
 import { asInput, Output } from './Output.jsx';
 import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isGroup, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, styleKey, toggleImage, UNNAMED } from './project.js';
+import { bringBack, editImage, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isFilm, isGroup, makeOf, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, setMake, styleKey, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { alreadyShown } from './ui.jsx';
+import { cutClip, makeStill } from './video.js';
+import { VideoPreview } from './Video.jsx';
 
 const SCALE = 'adtool-image-size';
 const WIDTHS = 'adtool-panel-widths';
@@ -68,7 +70,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
 
   // Sources that wait for a key are left out, as long as another one can be asked.
   const locked = useRef();
-  locked.current = (like) => lockedSources(models, like).ids;
+  locked.current = (search) => lockedSources(models, search).ids;
 
   const begun = useRef(new Set());
   const tries = useRef({});
@@ -76,7 +78,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     const search = searchOf(latest.current);
     if (search.id !== id) return;
     const query = page ? search.ran : search.query.trim();
-    const open = search.sources.filter((s) => !locked.current(search.like).includes(s));
+    const open = search.sources.filter((s) => !locked.current(search).includes(s));
     const sources = page ? search.ranSources : open.length ? open : search.sources;
     if (!query && !search.like) return;
     const turn = (tries.current[id] = (tries.current[id] ?? 0) + 1);
@@ -151,18 +153,38 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     return () => clearInterval(timer);
   }, [working, readRuns]);
 
-  const chosenSettings = { ...DEFAULT_SETTINGS, ...project.settings };
-  const images = models.filter((m) => m.kind === 'image');
-  const model = images.find((m) => m.id === chosenSettings.model);
-  // Not every model makes the largest size.
-  const settings = model?.sizes?.includes(chosenSettings.size) === false ? { ...chosenSettings, size: model.sizes.at(-1) } : chosenSettings;
-  const recipe = recipeOf(project, model?.maxReferences ?? 14);
+  // Finished videos get a still picture, for the places that show them small.
+  const posters = useRef(new Set());
+  useEffect(() => {
+    const plain = runs.filter((r) => r.kind === 'video').flatMap((r) => r.images).filter((i) => i.url && !i.poster && !posters.current.has(i.id));
+    for (const { id, url } of plain) {
+      posters.current.add(id);
+      makeStill(url).then((still) => savePoster(initial.id, id, still.url)).then(readRuns, () => {});
+    }
+  }, [runs, initial.id, readRuns]);
+
+  const make = makeOf(project);
+  const makers = models.filter((m) => m.kind === make);
+  const settingsFor = (kind) => {
+    const all = models.filter((m) => m.kind === kind);
+    const wanted = kind === 'video' ? { ...DEFAULT_VIDEO, ...project.video } : { ...DEFAULT_SETTINGS, ...project.settings };
+    const by = all.find((m) => m.id === wanted.model);
+    // Not every model makes every size, shape or length.
+    const fit = (list, value, other) => (!list || list.includes(value) ? value : other);
+    return {
+      ...wanted, size: fit(by?.sizes, wanted.size, kind === 'video' ? by?.sizes?.[0] : by?.sizes?.at(-1)), shape: fit(by?.shapes, wanted.shape, by?.shapes?.[0]),
+      ...(kind === 'video' && { seconds: fit(by?.lengths, wanted.seconds, by?.lengths?.find((n) => n >= wanted.seconds) ?? by?.lengths?.at(-1)) }),
+    };
+  };
+  const settings = settingsFor(make);
+  const model = makers.find((m) => m.id === settings.model);
+  const recipe = recipeOf(project, model?.maxReferences ?? 14, { make, videos: model?.videosFor?.[model.lengths.indexOf(settings.seconds)] ?? 0 });
 
   // Returns a message when it could not start.
-  async function make(request) {
+  async function begin(request) {
     setStarting(true);
     try {
-      const started = await startRun(project.id, { model: settings.model, shape: settings.shape, size: settings.size, ...request });
+      const started = await startRun(project.id, { model: settings.model, shape: settings.shape, size: settings.size, seconds: settings.seconds, ...request });
       setRuns((all) => [started, ...all]);
       setChosen(started.images[0].id);
       return null;
@@ -178,8 +200,8 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     setStarting(true);
     let trouble;
     try {
-      const pictures = await Promise.all(references.map((r) => (r.ink === undefined ? r : sketchToImage(r))));
-      trouble = await make({ note, prompt, boxes, references: pictures, count: settings.count });
+      const pictures = await Promise.all(references.map((r) => (r.ink === undefined ? asReference(r) : sketchToImage(r))));
+      trouble = await begin({ note, prompt, boxes, references: pictures, count: settings.count });
     } catch (err) {
       setStarting(false);
       trouble = err.message;
@@ -190,17 +212,18 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     setOpen(MAKING);
   }
   // The same request again, however the canvas has changed since.
-  const again = ({ model: maker, prompt, note, shape, size, references, parent, boxes }, count) => make({ model: maker, prompt, note, shape, size, references, parent, boxes, count });
+  const again = ({ model: maker, prompt, note, shape, size, seconds, references, parent, boxes }, count) => begin({ model: maker, prompt, note, shape, size, seconds, references, parent, boxes, count });
   const goBack = (from) => {
     change((p) => bringBack(p, from));
     if (!open.canvas) panels.toggle('canvas');
   };
   // `ink` is what was drawn on the image, if anything. The model then also gets a copy with the marks on it.
   async function edit(from, image, words, ink) {
-    const request = { count: 1, shape: from.shape, size: from.size, parent: image.id, note: words || 'Your drawing' };
-    if (!ink) return make({ ...request, references: [asInput(from, image)], prompt: `Edit the attached image: ${words}\n\nKeep everything else in the image the same.` });
+    const what = from.kind === 'video' ? 'video' : 'image';
+    const request = { model: settingsFor(what).model, count: 1, shape: from.shape, size: from.size, seconds: from.seconds, parent: image.id, note: words || 'Your drawing' };
+    if (!ink) return begin({ ...request, references: [asInput(from, image)], prompt: `Edit the attached ${what}: ${words}\n\nKeep everything else in the ${what} the same.` });
     try {
-      return await make({
+      return await begin({
         ...request, references: [asInput(from, image), await markImage(image.url, ink)],
         prompt: `Edit the first image: ${words || 'make the change that the marks show'}\n\nThe second image is the same picture with bright pink marks drawn on it. They show where to make the change, and roughly its shape. Leave the marks themselves out of the result, and keep everything else in the first image the same.`,
       });
@@ -279,17 +302,17 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
         shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={closeLibrary} />}
         change={change} update={update} onRun={run} onUndo={undo}
         onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
-        locked={lockedSources(models, search.like)} onConnect={onConnect}
+        locked={lockedSources(models, search)} onConnect={onConnect}
         onPreview={(images, index, e) => setPreview({ found: true, images, index, byMouse: e.detail > 0 })}
       />
       <div className="pane is-canvas">
         <Canvas
-          project={project} layout={`${open.search} ${open.output} ${made} ${rail}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} folded={!open.canvas} onMoreLike={findLikeGroup} onLibrary={openLibrary}
+          project={project} layout={`${open.search} ${open.output} ${made} ${rail}`} viewport={viewport} panels={panels} change={change} update={update} shelf={shelf && open.search} onFindMore={findMore} folded={!open.canvas} onMoreLike={findLikeGroup} onLibrary={openLibrary} make={make} onMake={(kind) => { setProblem(''); update((p) => setMake(p, kind)); }}
           onUndo={past.length > 0 ? undo : null} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         >
           <GenerateBar
-            settings={settings} models={images} usage={usage} recipe={recipe} boxes={inUse(project).length} busy={starting} problem={problem}
-            onChange={(change) => update((p) => ({ ...p, settings: { ...settings, ...change } }))} onConnect={onConnect} onGenerate={generate}
+            make={make} settings={settings} models={makers} usage={usage} recipe={recipe} boxes={inUse(project).length} busy={starting} problem={problem}
+            onChange={(change) => update((p) => ({ ...p, [make === 'video' ? 'video' : 'settings']: { ...settings, ...change } }))} onConnect={onConnect} onGenerate={generate}
           />
         </Canvas>
         <aside className="strip-pane" aria-label="Canvas, folded" inert={open.canvas}><PanelButton panel="canvas" open={false} panels={panels} /><b>Canvas</b></aside>
@@ -302,7 +325,19 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       )}
       {open.canvas && open.search && <Border side="search" panels={panels} onResize={resize} />}
       {open.canvas && open.output && <Border side="output" panels={panels} onResize={resize} />}
-      {shown && (
+      {shown && isFilm(shown) && (
+        <VideoPreview
+          key={shown.id} image={shown} preview={preview} project={project}
+          onMove={(step) => setPreview({ ...preview, index: (preview.index + step + preview.images.length) % preview.images.length })}
+          onAdd={() => change((p) => toggleImage(p, shown))}
+          onFrom={(from) => {
+            change((p) => editImage(p, shown.id, { from }));
+            setPreview({ ...preview, images: preview.images.map((i) => (i.id === shown.id ? { ...i, from } : i)) });
+          }}
+          onClose={() => setPreview(null)}
+        />
+      )}
+      {shown && !isFilm(shown) && (
         <Preview
           image={shown} preview={preview} project={project}
           onMove={(step) => {
@@ -324,3 +359,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   );
 }
 
+
+/** A video goes to the model as a few seconds of itself when it may move, and else as a still picture. */
+async function asReference({ video, clip, film, moving, ...image }) {
+  if (!moving) return image;
+  // One that can't be read, such as from a site that forbids it, still counts as a picture.
+  const cut = await cutClip({ video, clip, ...image }).catch(() => null);
+  return cut ? { ...image, video: cut } : image;
+}

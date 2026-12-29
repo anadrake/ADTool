@@ -1,20 +1,27 @@
 import { SearchError } from '../search/index.js';
 import { addressOf, call } from './http.js';
 
-const API = 'https://openrouter.ai/api/v1';
+export const API = 'https://openrouter.ai/api/v1';
 
-const reasons = {
+export const reasons = {
   402: 'OpenRouter needs more credit in your account',
-  403: 'OpenRouter won’t let this key make images. It may have reached its own spending limit',
+  403: 'OpenRouter won’t let this key make this. It may have reached its own spending limit',
   429: 'OpenRouter says a limit is reached. Try again in a minute',
 };
 
-const headers = (key) => ({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
+export const headers = (key) => ({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
 
 /** Reads the key's own details, which is free, to see whether it works. */
-async function checkKey(key, { fetch = globalThis.fetch } = {}) {
+export async function checkKey(key, { fetch = globalThis.fetch } = {}) {
   await call('OpenRouter', `${API}/key`, { fetch, reasons, headers: headers(key) });
 }
+
+/** What every model behind this key shares. */
+export const service = {
+  service: 'OpenRouter',
+  envName: 'OPENROUTER_API_KEY',
+  keyPage: { name: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
+};
 
 /**
  * One key for models from several makers. Prices are dollars an image, from OpenRouter's list (read December 2026).
@@ -23,11 +30,8 @@ async function checkKey(key, { fetch = globalThis.fetch } = {}) {
 const model = ({ id, label, name, maxReferences, prices, reference = 0 }) => {
   const estimate = ({ size = '1K', references = 0 }) => prices[size] + references * reference;
   return {
-    id, label, maxReferences, estimate, checkKey,
+    ...service, id, label, maxReferences, estimate, checkKey,
     sizes: Object.keys(prices),
-    service: 'OpenRouter',
-    envName: 'OPENROUTER_API_KEY',
-    keyPage: { name: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
     async makeImage({ prompt, references = [], shape = '1:1', size = '1K' }, key, { fetch = globalThis.fetch } = {}) {
       const images = references.map((r) => ({ type: 'image_url', image_url: { url: addressOf(r) } }));
       const body = await call('OpenRouter', `${API}/images`, {

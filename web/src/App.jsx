@@ -3,7 +3,7 @@ import * as api from './api.js';
 import { LibraryContext, useLibrary } from './Library.jsx';
 import { Nav } from './Nav.jsx';
 import { changeScreen } from './motion.jsx';
-import { addOwnImages, addPrompt, newProject, placeBox, searchByImage, startSearch, upgrade } from './project.js';
+import { addOwnImages, addPrompt, newProject, placeBox, searchByImage, setMake, startSearch, upgrade } from './project.js';
 import { Settings } from './Settings.jsx';
 import { Start } from './Start.jsx';
 import { Workspace } from './Workspace.jsx';
@@ -58,8 +58,9 @@ export function App() {
   }, [open]);
 
   /** Starts a project. It is named later, on the canvas. */
-  async function begin({ query, text, images, like, match, box }, name) {
+  async function begin({ make, query, text, images, like, match, box }, name) {
     let p = newProject(name);
+    if (make) p = setMake(p, make);
     if (query) p = startSearch(p, { query });
     if (like) p = searchByImage(p, like, match);
     if (text) p = addPrompt(p, text);

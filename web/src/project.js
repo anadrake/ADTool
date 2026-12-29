@@ -11,11 +11,25 @@ const uid = () => crypto.randomUUID();
 
 export const DEFAULT_SOURCES = WEB_SEARCH ? ['museums', 'pinterest'] : ['museums'];
 
+export const VIDEO_SOURCES = WEB_SEARCH ? ['films', 'web-video'] : ['films'];
+const defaultsFor = (kind) => (kind === 'video' ? VIDEO_SOURCES : DEFAULT_SOURCES);
+
+/** A search looks for images unless its kind is 'video'. */
 const search = (start) => ({
-  id: uid(), query: '', ran: '', sources: DEFAULT_SOURCES, ranSources: [], page: 0, more: [], missing: [], results: [], gone: [], into: null, ...start,
+  id: uid(), query: '', ran: '', sources: defaultsFor(start?.kind), ranSources: [], page: 0, more: [], missing: [], results: [], gone: [], into: null, ...start,
 });
 
 export const UNNAMED = 'Untitled project';
+
+/** Whether something on the canvas or in a search is a video. Some come with only a short preview (clip), or not even that. */
+export const isFilm = (image) => Boolean(image?.video || image?.clip || image?.film);
+/** Whether there is something moving that a model can see. */
+const canMove = (image) => Boolean(image.video || image.clip);
+
+/** What a project makes: 'image' or 'video'. */
+export const makeOf = (p) => p.make ?? 'image';
+/** Switches what a project makes. A search that hasn't started yet goes along. */
+export const setMake = (p, make) => (isEmptySearch(searchOf(p)) ? setKind({ ...p, make }, make) : { ...p, make });
 
 export function newProject(name = '') {
   const now = Date.now();
@@ -27,7 +41,7 @@ export function upgrade(p) {
   const last = p.searches.findLast(hasRun) ?? p.searches.at(-1);
   const { marked = [], ...kept } = last ?? {};
   // A project from a version with web search still opens here, with its images.
-  if (!WEB_SEARCH && last) Object.assign(kept, { sources: DEFAULT_SOURCES, ranSources: last.ranSources?.length ? DEFAULT_SOURCES : [], more: last.more?.filter((id) => id === 'museums') ?? [] });
+  if (!WEB_SEARCH && last) Object.assign(kept, { sources: defaultsFor(last.kind), ranSources: last.ranSources?.length ? defaultsFor(last.kind) : [], more: last.more?.filter((id) => defaultsFor(last.kind).includes(id)) ?? [] });
   const into = kept.into ?? p.boxes.find((b) => last && b.searchId === last.id)?.id ?? null;
   return {
     ...p,
@@ -40,8 +54,12 @@ export const searchOf = (p) => p.searches[0];
 
 /** Starts a new search in place of the old one. What came from the old one stays on the canvas. */
 export function startSearch(p, start = {}) {
-  return { ...p, searches: [search({ sources: searchOf(p).like ? DEFAULT_SOURCES : searchOf(p).sources, ...start })] };
+  const { like, sources, kind } = searchOf(p);
+  return { ...p, searches: [search({ ...(kind && { kind }), sources: like ? defaultsFor(kind) : sources, ...start })] };
 }
+
+/** Looks for images or for videos, with the words that are there. */
+export const setKind = (p, kind) => ((searchOf(p).kind ?? 'image') === kind ? p : startSearch(p, { kind, query: searchOf(p).query, sources: defaultsFor(kind) }));
 
 /** Runs the words now in the search box. The same words in other places keep filling the same group. */
 export function searchAgain(p) {
@@ -52,17 +70,17 @@ export function searchAgain(p) {
 /** "More like this": a search that starts from an image. Its words start empty and are optional. */
 export function searchLike(p, image) {
   const from = searchOf(p);
-  return startSearch(p, { like: image, likeOf: from.ran || from.likeOf || '', sources: DEFAULT_SOURCES });
+  return startSearch(p, { like: image, likeOf: from.ran || from.likeOf || '', kind: 'image', sources: DEFAULT_SOURCES });
 }
 
 /** Refines a group: finds more images like all of its images together. What gets added joins the same group. */
 export function searchLikeGroup(p, box) {
   const group = box.images.map(({ id, thumbUrl, imageUrl }) => ({ id, thumbUrl, imageUrl }));
-  return startSearch(p, { like: { ...box.images[0], group }, likeOf: box.name, into: box.id, sources: DEFAULT_SOURCES });
+  return startSearch(p, { like: { ...box.images[0], group }, likeOf: box.name, into: box.id, kind: 'image', sources: DEFAULT_SOURCES });
 }
 
 /** Starts a search from any image. `match` says what the results should share with it: style, colors, subject or layout. */
-export const searchByImage = (p, image, match) => startSearch(p, { like: image, match, sources: DEFAULT_SOURCES });
+export const searchByImage = (p, image, match) => startSearch(p, { like: image, match, kind: 'image', sources: DEFAULT_SOURCES });
 
 /** Nothing on the canvas, and no search yet. */
 /** Nothing was typed, given or found. Folded, such a search isn't shown at all. */
@@ -116,6 +134,7 @@ export const USES = [
   { id: 'color', label: 'Color', rest: 'colors', one: 'use its colors', many: 'use their colors' },
   { id: 'composition', label: 'Composition', rest: 'layout', one: 'follow its layout and framing', many: 'follow their layout and framing' },
   { id: 'subject', label: 'Subject', rest: 'subject or objects', one: 'show what is in it', many: 'show what is in them' },
+  { id: 'motion', label: 'Motion', rest: 'movement', one: 'move like it: its action, camera and pace', many: 'move like them: their action, camera and pace' },
   { id: 'lighting', label: 'Lighting', rest: 'lighting', one: 'light the picture like it', many: 'light the picture like them' },
   { id: 'lettering', label: 'Lettering', rest: 'lettering', one: 'draw letters like it', many: 'draw letters like them' },
 ];
@@ -142,6 +161,7 @@ export const isSketch = (box) => box.ink !== undefined;
 export const isPalette = (box) => box.colors !== undefined;
 export const paletteOf = (p) => p.boxes.find(isPalette);
 const boxWith = (p, imageId) => p.boxes.find((b) => b.images?.some((i) => i.id === imageId));
+export const isOnCanvas = (p, imageId) => Boolean(boxWith(p, imageId));
 export const isAdded = (p, imageId) => Boolean(boxWith(p, imageId));
 
 /**
@@ -193,6 +213,9 @@ export function removeImage(p, boxId, imageId) {
   const boxes = p.boxes.map((b) => (b.id === boxId ? { ...b, images: b.images.filter((i) => i.id !== imageId) } : b));
   return { ...p, boxes: boxes.filter((b) => !b.images || b.images.length) };
 }
+
+/** Changes one image on the canvas. */
+export const editImage = (p, imageId, change) => ({ ...p, boxes: p.boxes.map((b) => (b.images ? { ...b, images: b.images.map((i) => (i.id === imageId ? { ...i, ...change } : i)) } : b)) });
 
 /** The X on a search image: takes it out of the search, and off the canvas. */
 export function dropImage(p, image) {
@@ -258,7 +281,10 @@ export function restore(now, before) {
 }
 
 /** Puts the canvas back as it was when a run was made. */
-export const bringBack = (p, { boxes, model, shape, size, images }) => ({ ...p, boxes, settings: { ...p.settings, model, shape, size, count: images.length } });
+export const bringBack = (p, { boxes, model, shape, size, images, kind = 'image', seconds }) => {
+  const slot = kind === 'video' ? 'video' : 'settings';
+  return { ...p, boxes, make: kind, [slot]: { ...p[slot], model, shape, size, count: images.length, ...(seconds && { seconds }) } };
+};
 
 /** The boxes that would be used: all with something in them. */
 export const inUse = (p) => p.boxes.filter((b) => (b.images ? b.images.length : isPalette(b) ? b.colors.length : isSketch(b) ? b.ink || b.picture : b.text.trim()));
@@ -272,15 +298,17 @@ export const styleOf = (box) => (isGroup(box) && box.style?.of === styleKey(box)
  * Each group is described as one style, and two or more groups as a blend. A single image is only a reference.
  * An image or group with choices is used for those alone.
  * A palette decides the colors, whatever the images show.
+ * For a video, `videos` says how many references may move. Those are counted apart from the images, and every other video is a still picture.
  * When there are too many images, every box gets a fair share, and `left` says how many didn't fit.
  */
-export function recipeOf(p, most) {
+export function recipeOf(p, most, { make = 'image', videos = 0 } = {}) {
   const boxes = inUse(p);
+  const what = make === 'video' ? 'video' : 'image';
   if (boxes.every(isPalette)) return null;
   const colors = boxes.find(isPalette)?.colors;
   const note = boxes.filter((b) => kindOf(b) === 'prompts').map((b) => b.text.trim()).join('\n\n');
   // Groups come first, so that single images are never the ones that push a style out.
-  const pictures = boxes.filter((b) => b.images);
+  const pictures = boxes.filter((b) => b.images).map((b) => (usesOf(b).includes('motion') && !(videos && b.images.some(canMove)) ? { ...b, use: usesOf(b).filter((u) => u !== 'motion') } : b));
   const picked = [...pictures.filter(isGroup), ...pictures.filter((b) => !isGroup(b))].map((box) => ({ box, images: [] }));
   const sketches = boxes.filter(isSketch).slice(0, most);
   const room = most - sketches.length;
@@ -293,12 +321,20 @@ export function recipeOf(p, most) {
     }
   }
 
-  let first = 1;
+  // Videos that were chosen for their motion come first, then the ones that stand alone.
+  const moving = new Set(picked
+    .map(({ box, images }) => ({ images, rank: usesOf(box).includes('motion') ? 0 : isGroup(box) ? 2 : 1 }))
+    .sort((a, b) => a.rank - b.rank).flatMap(({ images }) => images.filter(canMove)).slice(0, videos));
+  const next = { Image: 1, Video: 1 };
+  const name = (word, n) => {
+    const from = next[word];
+    next[word] += n;
+    return n > 1 ? `${word}s ${from} to ${from + n - 1}` : `${word} ${from}`;
+  };
   const used = picked.filter(({ images }) => images.length).map(({ box, images }) => {
-    const last = first + images.length - 1;
-    const which = first === last ? `Image ${first}` : `Images ${first} to ${last}`;
-    first = last + 1;
-    return { box, which, one: images.length === 1 };
+    const films = images.filter((i) => moving.has(i)).length;
+    const which = [images.length > films && name('Image', images.length - films), films && name('Video', films)].filter(Boolean).join(' and ');
+    return { box, which, one: images.length === 1, films };
   });
   const refined = used.filter(({ box }) => usesOf(box).length);
   const styles = used.filter(({ box }) => givesStyle(box));
@@ -308,32 +344,32 @@ export function recipeOf(p, most) {
     return `${which} ${one ? 'shows' : 'together show'} ${styles.length > 1 ? `style ${styles.findIndex((x) => x.box === box) + 1}` : 'the style'}${shared ? `: ${shared}` : ''}. Follow what these images have in common in color, light, line, texture, layout and lettering, not any one of them, and do not copy their subjects or words.`;
   });
   // What has choices gets its own line, so it isn't used for anything else.
-  for (const { box, which, one } of refined) {
+  for (const { box, which, one, films } of refined) {
     const uses = usesOf(box);
     const words = USES.filter((u) => uses.includes(u.id)).map((u) => (one ? u.one : u.many) + (colors && u.id === 'color' ? ' only to decide where color goes' : ''));
     const shared = uses.includes('style') && styleOf(box);
     if (shared) words[0] += ` (${shared})`;
-    const name = styles.length > 1 && givesStyle(box) ? ` (style ${styles.findIndex((x) => x.box === box) + 1})` : '';
+    const tag = styles.length > 1 && givesStyle(box) ? ` (style ${styles.findIndex((x) => x.box === box) + 1})` : '';
     // Named one by one. "Ignore the rest" let the colors and medium of a picture used for its subject through.
-    const rest = USES.filter((u) => !uses.includes(u.id)).map((u) => u.rest);
+    const rest = USES.filter((u) => !uses.includes(u.id) && (films || u.id !== 'motion')).map((u) => u.rest);
     const common = !one && uses.some((id) => id !== 'subject') ? ' Follow what they have in common, not any one of them.' : '';
-    guide.push(`${which}${name}: ${listed(words)}.${common}${rest.length ? ` Take nothing else from ${one ? 'this picture' : 'these pictures'}: not the ${either(rest)}.` : ''}`);
+    guide.push(`${which}${tag}: ${listed(words)}.${common}${rest.length ? ` Take nothing else from ${one ? 'this picture' : 'these pictures'}: not the ${either(rest)}.` : ''}`);
   }
   if (styles.length > 1) guide.push(`Blend these ${styles.length} styles into one new look, with a clear part of each in it.`);
   if (singles.length) {
     guide.push(`${singles.map((x) => x.which).join(', ')}: ${singles.length > 1 ? 'separate references, each on its own' : 'a single reference'}. Use what ${singles.length > 1 ? 'each one shows' : 'it shows'} where it fits${styles.length ? `, but let the ${styles.length > 1 ? 'blended styles' : 'style'} set the look` : ''}.`);
   }
-  sketches.forEach((box, i) => {
-    guide.push(`Image ${first + i}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
+  sketches.forEach((box) => {
+    guide.push(`${name('Image', 1)}: a rough sketch of the layout. ${box.follow === 'closely' ? 'Keep every shape where it is drawn, at the same size.' : 'Follow its general layout, and move things where that looks better.'} Turn its shapes into finished things. Do not copy its drawn lines or its empty paper.`);
   });
   if (colors) {
     guide.push(`Use only these colors: ${colors.join(', ')}. Lighter and darker shades are fine.${used.length ? ` They decide the exact colors, not the image${used.length > 1 || !used[0].one ? 's' : ''}.` : ''}`);
   }
   return {
     note, boxes,
-    prompt: [note || (styles.length ? 'Make a new image in this style.' : (used.length ? 'Make a new image inspired by the references.' : 'Make a finished image from the sketch.')), guide.join('\n')].filter(Boolean).join('\n\n'),
+    prompt: [note || (styles.length ? `Make a new ${what} in this style.` : (used.length ? `Make a new ${what} inspired by the references.` : `Make a finished ${what} from the sketch.`)), guide.join('\n')].filter(Boolean).join('\n\n'),
     // A sketch goes as its drawing. It becomes a picture when the images are made.
-    references: [...picked.flatMap(({ images }) => images), ...sketches.map(({ id, ink, picture }) => ({ id, ink, picture }))],
+    references: [...picked.flatMap(({ images }) => images).map((i) => (moving.has(i) ? { ...i, moving: true } : i)), ...sketches.map(({ id, ink, picture }) => ({ id, ink, picture }))],
     left: Math.max(0, total - room),
   };
 }

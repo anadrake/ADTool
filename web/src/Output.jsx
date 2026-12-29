@@ -4,6 +4,7 @@ import { useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
 import { Ink, MARK, StepButtons, useSteps } from './Sketch.jsx';
 import { carry, Icon } from './ui.jsx';
+import { Film } from './Video.jsx';
 import { zip } from './zip.js';
 
 /**
@@ -75,13 +76,13 @@ function ExportAll({ project, runs }) {
     try {
       const files = await Promise.all(done.map(async (image) => {
         const res = await fetch(image.url);
-        if (!res.ok) throw new Error('An image could not be read');
+        if (!res.ok) throw new Error('A file could not be read');
         return { name: nameOf(project, runs, image), bytes: new Uint8Array(await res.arrayBuffer()) };
       }));
       const parts = [];
       for await (const part of zip(files)) parts.push(part);
       const url = URL.createObjectURL(new Blob(parts, { type: 'application/zip' }));
-      Object.assign(document.createElement('a'), { href: url, download: `${project.name} images.zip`.replaceAll('/', '-') }).click();
+      Object.assign(document.createElement('a'), { href: url, download: `${project.name} output.zip`.replaceAll('/', '-') }).click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       setState('');
     } catch {
@@ -89,19 +90,20 @@ function ExportAll({ project, runs }) {
     }
   };
   return (
-    <button type="button" className="quiet" disabled={state === 'busy'} title={`Saves all ${done.length} images in one zip file`} onClick={save}>
+    <button type="button" className="quiet" disabled={state === 'busy'} title={`Saves all ${done.length} in one zip file`} onClick={save}>
       {state === 'busy' ? 'Exporting…' : state === 'failed' ? 'Try Export Again' : 'Export All'}
     </button>
   );
 }
 
+const isVideo = (run) => run.kind === 'video';
 const ratio = (run) => run.shape.replace(':', ' / ');
 
 function Small({ run, image, chosen, onClick }) {
-  const label = image.status === 'working' ? 'Being made' : image.status === 'failed' ? `Failed: ${image.error}` : run.note || 'Generated image';
+  const label = image.status === 'working' ? 'Being made' : image.status === 'failed' ? `Failed: ${image.error}` : run.note || (isVideo(run) ? 'Generated video' : 'Generated image');
   return (
     <button type="button" data-key={image.id} className={`small ${image.status}`} aria-label={label} aria-pressed={chosen} title={image.error} onClick={onClick}>
-      {image.url ? <img src={image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
+      {image.poster ? <Film image={asInput(run, image)}><img src={image.poster} alt="" style={{ aspectRatio: ratio(run) }} /></Film> : image.url && !isVideo(run) ? <img src={image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
     </button>
   );
 }
@@ -113,6 +115,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   const [drawing, setDrawing] = useState(false);
   const wasWorking = useRef(image.status === 'working'); // then it comes into focus when it is done
   const marks = useSteps({ ink }, (to) => setInk(to.ink));
+  const video = isVideo(run);
   const [shape, setShape] = useState(null); // the image's height for a width of 1000
   const version = versionOf(runs, image.id);
   const stuck = busy || (!change.trim() && !ink) || image.status !== 'done';
@@ -125,19 +128,20 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
   };
   return (
     <div className="large" data-key={image.id}>
-      <figure ref={marks.area} className={`${image.status} ${wasWorking.current ? 'fresh' : ''}`}>
-        {image.status === 'done' && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
+      <figure ref={marks.area} className={`${image.status} ${video ? 'is-video' : ''} ${wasWorking.current ? 'fresh' : ''}`}>
+        {image.status === 'done' && video && <video src={image.url} poster={image.poster} controls loop autoPlay={wasWorking.current} muted={wasWorking.current} playsInline style={{ aspectRatio: ratio(run) }} draggable={Boolean(image.poster)} onDragStart={drag} />}
+        {image.status === 'done' && !video && <img src={image.url} alt={run.note || 'Generated image'} draggable={!drawing} role="button" tabIndex={0} title="See it at full size" onClick={onPreview} onKeyDown={(e) => e.key === 'Enter' && onPreview(e)} onDragStart={drag} onLoad={(e) => setShape(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth))} />}
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
-        {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">Making your image…</p></div>}
+        {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }}><p role="status">{video ? 'Making your video… This takes a minute or more' : 'Making your image…'}</p></div>}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}</p></div>}
         {image.status === 'done' && (
           <>
             {version > 1 && <b>Version {version}</b>}
-            <div className="draw">
+            {!video && <div className="draw">
               <button type="button" className="round" aria-label="Draw on the image" title="Draw where it should change" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}><Icon name="pencil" size={17} /></button>
               {(drawing || ink) && <StepButtons steps={marks} />}
-            </div>
-            <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />
+            </div>}
+            {(!video || image.poster) && <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />}
             <a className="round" href={image.url} download={nameOf(project, runs, image)} aria-label="Download"><Icon name="download" size={17} /></a>
           </>
         )}
@@ -147,7 +151,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onPre
           {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
           <i />
           {run.boxes && <button type="button" className="quiet" title="Puts the canvas back as it was for this image" onClick={() => onBack(run)}>Use These Inputs</button>}
-          <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new image" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
+          <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new result" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
         </div>
       )}
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
@@ -188,7 +192,9 @@ function Marks({ ink, height, on, onInk }) {
 }
 
 export function asInput(run, image) {
-  return { id: `made:${image.id}`, title: run.note || 'Generated image', thumbUrl: image.url, imageUrl: image.url, pageUrl: '', source: 'Made here', artist: null, license: null, width: null, height: null };
+  const film = isVideo(run) && { video: image.url, duration: run.seconds, from: 0 };
+  const still = film ? image.poster : image.url;
+  return { ...film, id: `made:${image.id}`, title: run.note || (film ? 'Generated video' : 'Generated image'), thumbUrl: still, imageUrl: still, pageUrl: '', source: 'Made here', artist: null, license: null, width: null, height: null };
 }
 
 /** The first image is version 1. Edits of it, or of its edits, count up in the order they were made. */

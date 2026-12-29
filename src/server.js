@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
   // Pages on other local ports can't change anything here either.
   if (req.method !== 'GET' && !['same-origin', undefined].includes(req.headers['sec-fetch-site'])) return refuse();
 
-  const { status, headers, body } = await respond({ method: req.method, url: new URL(req.url, `http://${req.headers.host}`), read: (max) => readAll(req, max) });
+  const { status, headers, body } = await respond({ method: req.method, url: new URL(req.url, `http://${req.headers.host}`), read: (max) => readAll(req, max), range: req.headers.range });
   res.writeHead(status, headers);
   if (typeof body === 'string' || Buffer.isBuffer(body)) return res.end(body);
   await pipeline(Readable.from(body), res).catch(() => res.destroy());

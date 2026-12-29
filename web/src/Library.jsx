@@ -4,6 +4,7 @@ import { Presence, Thumb, useGlide } from './motion.jsx';
 import { Picker, Strips, Swatches } from './Palette.jsx';
 import { isSketch, keyOf, kindOf, nameOfBox } from './project.js';
 import { Ink, SketchPad, StepButtons, useSteps } from './Sketch.jsx';
+import { MEDIA } from './video.js';
 import { carry, carryBox, hide, Icon, Picture, RemoveButton, useDismiss, when } from './ui.jsx';
 
 const KINDS = [
@@ -89,7 +90,7 @@ export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...r
         <AddButton tab={tab} start={start} />
         <button type="button" className="round shut-library" aria-label="Close the Library" title="Close" onClick={onClose}><Icon name="x" size={14} weight={2.2} /></button>
       </header>
-      <input ref={files} type="file" hidden accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} />
+      <input ref={files} type="file" hidden accept={MEDIA} multiple onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} />
       {(problem || library.problem) && <p className="problem" role="alert">{problem || library.problem}</p>}
       <Shelves tab={tab} onTab={setTab} current={current} onPick={onPlace} onOpenProject={(id) => (id === current ? onClose() : onOpenProject(id))} />
     </section>

@@ -15,6 +15,10 @@ import * as nga from './providers/nga.js';
 import * as loc from './providers/loc.js';
 import * as colbase from './providers/colbase.js';
 import * as wikidata from './providers/wikidata.js';
+import * as archive from './providers/archive.js';
+import * as commons from './providers/commons.js';
+import * as pexels from './providers/pexels.js';
+import * as serpapiVideos from './providers/serpapi-videos.js';
 import * as googleLens from './providers/google-lens.js';
 import * as serpapiClient from './serpapi-client.js';
 import { NEEDS_KEY, SearchError } from './http.js';
@@ -22,15 +26,16 @@ import { NEEDS_KEY, SearchError } from './http.js';
 export { NEEDS_KEY, SearchError };
 
 // To add a service: write providers/<name>.js and list it here.
-const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana, nga, loc, colbase, wikidata].map((p) => [p.id, p]));
+const providers = new Map([serpapi, serper, met, rijksmuseum, artic, cleveland, smithsonian, wellcome, vam, mia, princeton, commonwealth, europeana, nga, loc, colbase, wikidata, archive, commons, pexels, serpapiVideos].map((p) => [p.id, p]));
 
 const ALL_MUSEUMS = 'museums';
+const ALL_FILMS = 'films';
 
 // Out of the box the app searches museums only, and only shows works that are free for anyone to use as a reference.
 // WEB_SEARCH=on in .env adds web sources and the museums with narrower terms. That is for private use on your own computer.
 export const hasWebSearch = (env = process.env) => env.WEB_SEARCH === 'on';
 const FREE = new Set(['Public domain', 'CC0']);
-const isOffered = (p, env) => hasWebSearch(env) || (p.kind === 'museum' && !p.restricted);
+const isOffered = (p, env) => hasWebSearch(env) || (['museum', 'film'].includes(p.kind) && !p.restricted);
 
 // The service behind "search by image". To swap it, point this at another provider that exports
 // label, isConfigured(env), and searchByImage({ image, query, site }, { env, fetch }).
@@ -50,14 +55,19 @@ const MAX_IMAGE_BYTES = 500_000;
  * @property {string|null} license
  * @property {number|null} width
  * @property {number|null} height
+ * @property {string} [video]     Videos only: the file, when the source offers one
+ * @property {string} [clip]      Videos only: a short silent preview, when that is all there is
+ * @property {number|null} [duration]  Videos only: seconds
+ * @property {number} [from]      Videos only: where to start showing it, in seconds
  *
- * A provider exports: id, label, kind ('web' or 'museum'), supportsSite, isConfigured(env), and
+ * A provider exports: id, label, kind ('web', 'museum' or 'film' for free film archives), supportsSite, isConfigured(env), and
  * search({ query, site, page }, { env, fetch }) => { results, hasMore }
  */
 
 export function listProviders(env = process.env) {
   const all = { id: ALL_MUSEUMS, label: 'All museums', kind: 'museum', supportsSite: false, isConfigured: () => true };
-  return [all, ...[...providers.values()].filter((p) => isOffered(p, env))].map((p) => ({
+  const films = { id: ALL_FILMS, label: 'Film archives', kind: 'film', supportsSite: false, isConfigured: () => true };
+  return [all, films, ...[...providers.values()].filter((p) => isOffered(p, env))].map((p) => ({
     id: p.id,
     label: p.label,
     kind: p.kind,
@@ -71,9 +81,9 @@ export async function searchImages(
   { env = process.env, fetch = globalThis.fetch } = {},
 ) {
   const id = provider || env.SEARCH_PROVIDER || (hasWebSearch(env) ? 'serpapi' : ALL_MUSEUMS);
-  const p = id === ALL_MUSEUMS ? museums : providers.get(id);
+  const p = mixes[id] ?? providers.get(id);
   if (!p) throw new SearchError(`Unknown search provider "${id}"`, 400);
-  if (p !== museums && !isOffered(p, env)) throw new SearchError(`${p.label} is not part of this version`, 403);
+  if (!mixes[id] && !isOffered(p, env)) throw new SearchError(`${p.label} is not part of this version`, 403);
   if (!query?.trim()) throw new SearchError('Type something to search for', 400);
   if (!Number.isInteger(page) || page < 0) throw new SearchError('Invalid page', 400);
   checkSite(site);
@@ -117,17 +127,17 @@ function checkSite(site) {
   }
 }
 
-// Searches every museum at once and mixes the results, so no single museum fills the top of the feed.
-const museums = {
-  label: 'All museums',
+// Searches every place of one kind at once and mixes the results, so no single one fills the top of the feed.
+const mix = (kind, label, none) => ({
+  label,
   supportsSite: false,
   isConfigured: () => true,
   async search(params, deps) {
-    const list = [...providers.values()].filter((p) => p.kind === 'museum' && isOffered(p, deps.env) && p.isConfigured(deps.env));
+    const list = [...providers.values()].filter((p) => p.kind === kind && isOffered(p, deps.env) && p.isConfigured(deps.env));
     const settled = await Promise.allSettled(list.map((p) => p.search(params, deps)));
     const ok = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
     // A list on this computer always answers, even when nothing else can be reached.
-    if (settled.every((s, i) => s.status === 'rejected' || list[i].local)) throw new SearchError('None of the museums answered. Try again in a moment.');
+    if (settled.every((s, i) => s.status === 'rejected' || list[i].local)) throw new SearchError(none);
 
     const results = [];
     const longest = Math.max(...ok.map((r) => r.results.length));
@@ -140,4 +150,8 @@ const museums = {
       unavailable: list.filter((_, i) => settled[i].status === 'rejected').map((p) => p.label),
     };
   },
+});
+const mixes = {
+  [ALL_MUSEUMS]: mix('museum', 'All museums', 'None of the museums answered. Try again in a moment.'),
+  [ALL_FILMS]: mix('film', 'Film archives', 'None of the film archives answered. Try again in a moment.'),
 };

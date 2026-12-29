@@ -7,11 +7,12 @@ import { SearchError } from './search/index.js';
 export const DEFAULT_LIMIT = 20;
 export const COUNTS = [1, 2, 4, 8];
 export const SHAPES = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+export const VIDEO_COUNTS = [1, 2, 4];
 export const SIZES = ['1K', '2K', '4K'];
 const LONGEST_PROMPT = 8000;
 
 /**
- * Makes images, keeps them with the recipe that made them, and tracks the month's spending.
+ * Makes images and videos, keeps them with the recipe that made them, and tracks the month's spending.
  * The work happens here and not in the page, so closing the page never loses an image that was paid for.
  */
 export function openRuns(folder, store, models, { env = process.env, fetch = globalThis.fetch, now = () => new Date() } = {}) {
@@ -106,19 +107,21 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   /** Starts a run and returns it straight away. Its images fill in as they finish. */
   async function start(projectId, request) {
     const model = models.get(request.model);
-    const { prompt, count, shape, size, references = [], parent = null, note = '', boxes = null } = request;
+    const { prompt, count, shape, size, references = [], parent = null, note = '', boxes = null, seconds = null } = request;
     if (!model) throw new SearchError('Choose a model', 400);
     const key = env[model.envName];
     if (!key) throw new SearchError(`Connect ${model.label} first`, 400);
     if (typeof prompt !== 'string' || !prompt.trim()) throw new SearchError('Write a prompt first', 400);
     if (prompt.length > LONGEST_PROMPT) throw new SearchError('That prompt is too long', 400);
-    if (!COUNTS.includes(count) || !SHAPES.includes(shape) || !SIZES.includes(size)) throw new SearchError('Choose a number, shape and size', 400);
-    if (model.sizes && !model.sizes.includes(size)) throw new SearchError(`${model.label} makes images up to ${model.sizes.at(-1)}`, 400);
+    const video = model.kind === 'video';
+    if (video) checkVideo(model, { count, shape, size, seconds, references, parent });
+    else if (!COUNTS.includes(count) || !SHAPES.includes(shape) || !SIZES.includes(size)) throw new SearchError('Choose a number, shape and size', 400);
+    if (!video && model.sizes && !model.sizes.includes(size)) throw new SearchError(`${model.label} makes images up to ${model.sizes.at(-1)}`, 400);
     if (!Array.isArray(references) || references.length > model.maxReferences) throw new SearchError(`${model.label} takes up to ${model.maxReferences} images`, 400);
 
     const runs = await list(projectId);
     await loadUsage();
-    const each = model.estimate({ size, references: references.length });
+    const each = model.estimate({ size, seconds, references: references.length });
     if (spent() + reserved + each * count > usage.limit) {
       throw new SearchError(`This would pass your $${usage.limit} monthly limit. You can raise it in Settings`, 402);
     }
@@ -126,6 +129,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
 
     const run = {
       id: randomUUID(), createdAt: now().getTime(), model: model.id, prompt, note, shape, size, references, parent,
+      ...(video && { kind: 'video', seconds }),
       // What was on the canvas, so that it can be put back.
       ...(Array.isArray(boxes) && { boxes }),
       images: Array.from({ length: count }, () => ({ id: randomUUID(), status: 'working' })),
@@ -150,7 +154,8 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     await Promise.all(run.images.map(async (image) => {
       try {
         if (stop) throw new SearchError(stop);
-        const { bytes, cost } = await model.makeImage({ prompt: run.prompt, references: loaded.filter(Boolean), shape: run.shape, size: run.size }, key, { fetch });
+        const make = model.makeVideo ?? model.makeImage;
+        const { bytes, cost } = await make({ prompt: run.prompt, references: loaded.filter(Boolean), shape: run.shape, size: run.size, seconds: run.seconds, edit: Boolean(run.parent) }, key, { fetch });
         usage.months[month()] = spent() + cost;
         const { url } = await store.addFile(bytes);
         Object.assign(image, { status: 'done', url, cost });
@@ -163,8 +168,27 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     }));
   }
 
+  /** Keeps a still picture of a finished video, for the places that show it small. The page makes it. */
+  async function setPoster(projectId, imageId, poster) {
+    const runs = await list(projectId);
+    const image = runs.flatMap((r) => r.images).find((i) => i.id === imageId);
+    if (!image || !/^\/files\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(poster)) throw new SearchError('Not found', 404);
+    image.poster = poster;
+    await write(pathOf(projectId), runs);
+  }
+
   /** Whether images are being made right now. */
   const isWorking = () => working > 0;
 
-  return { list, copy, bringBack, start, charge, getUsage, setLimit, isWorking };
+  return { list, setPoster, copy, bringBack, start, charge, getUsage, setLimit, isWorking };
+}
+
+function checkVideo(model, { count, shape, size, seconds, references, parent }) {
+  if (!VIDEO_COUNTS.includes(count) || !model.shapes.includes(shape) || !model.sizes.includes(size) || !model.lengths.includes(seconds)) {
+    // A video that is changed keeps its own settings, which may come from another model.
+    throw new SearchError(parent ? `${model.label} can’t make a video in this shape, size and length` : 'Choose a number, shape, size and length', 400);
+  }
+  if (parent && !model.edits) throw new SearchError(`${model.label} can’t change a finished video. Choose Gemini Omni for that`, 400);
+  const moving = Array.isArray(references) ? references.filter((r) => r.video).length : 0;
+  if (moving > model.maxVideos(seconds)) throw new SearchError(`${model.label} takes up to ${model.maxVideos(seconds)} videos for this length`, 400);
 }

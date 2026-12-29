@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { isFilm } from './project.js';
+import { Film } from './Video.jsx';
 
 const PATHS = {
   x: 'M5 5l14 14M19 5L5 19',
@@ -19,6 +21,8 @@ const PATHS = {
   prompt: 'M5 7V4h14v3M12 4v16M9 20h6',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',
   video: 'M3 6h12v12H3zM15 11l6-4v10l-6-4z',
+  play: 'M7 4.5v15l12-7.5z',
+  motion: 'M3 8h9M3 12h6M3 16h9M14 6l6 6-6 6',
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
@@ -99,8 +103,11 @@ export function useDismiss(open, close) {
   return box;
 }
 
+/** A web image, or a video that plays while the pointer is on it. */
+export const Picture = (props) => (isFilm(props.image) && !props.large ? <Film image={props.image}><Still {...props} /></Film> : <Still {...props} />);
+
 /** A web image that falls back to its small copy when the large one won't load. */
-export function Picture({ image, large, ...rest }) {
+function Still({ image, large, ...rest }) {
   // A large copy that won't load falls back to the small one. If that fails too, only the empty space shows.
   const [failed, setFailed] = useState(0);
   const lost = failed > (large ? 1 : 0);

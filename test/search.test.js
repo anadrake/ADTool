@@ -150,7 +150,7 @@ test('without web search, only museums are asked and only free works come back',
   for (const provider of ['serpapi', 'serper', 'vam', 'princeton']) await assert.rejects(searchImages({ query: ONE, provider }, { env: open, fetch: none }), { status: 403 });
   await assert.rejects(searchByImage({ image: Buffer.from([0xff, 0xd8]) }, { env: open, fetch: none }), { status: 403 });
   assert.deepEqual(await getSearchesLeft({ env: open, fetch: none }), { left: null, perMonth: null });
-  assert.ok(listProviders(open).every((p) => p.kind === 'museum'));
+  assert.ok(listProviders(open).every((p) => ['museum', 'film'].includes(p.kind)));
 });
 
 test('the National Gallery list finds words in any order, without accents, and in pages', async () => {

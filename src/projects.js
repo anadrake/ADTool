@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { SearchError } from './search/index.js';
 
 const PROJECT_ID = /^[a-z0-9-]{8,64}$/i;
-const FILE_NAME = /^[a-f0-9]{64}\.(jpg|png|webp)$/;
-const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const FILE_NAME = /^[a-f0-9]{64}\.(jpg|png|webp|mp4|webm)$/;
+const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm' };
 
 /** Projects and pictures, kept as plain files in one folder on this computer. */
 export function openStore(folder) {
@@ -89,10 +89,10 @@ export function openStore(folder) {
         }));
     },
 
-    /** Keeps a picture and returns the address the page can show it from. */
+    /** Keeps a picture or video and returns the address the page can show it from. */
     async addFile(bytes) {
-      const type = imageType(bytes);
-      if (!type) throw new SearchError('Use a JPG, PNG or WebP image', 400);
+      const type = imageType(bytes) ?? videoType(bytes);
+      if (!type) throw new SearchError('Use a JPG, PNG or WebP image, or an MP4 or WebM video', 400);
       const name = `${createHash('sha256').update(bytes).digest('hex')}.${type}`;
       await mkdir(files, { recursive: true });
       await replace(join(files, name), bytes);
@@ -115,5 +115,12 @@ export function imageType(b) {
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
   if (b.subarray(0, 4).toString('latin1') === '\x89PNG') return 'png';
   if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
+}
+
+/** MP4 covers MOV files too, which are built the same way. */
+export function videoType(b) {
+  if (b.subarray(4, 8).toString('latin1') === 'ftyp') return 'mp4';
+  if (b.subarray(0, 4).toString('latin1') === '\x1a\x45\xdf\xa3') return 'webm';
   return null;
 }

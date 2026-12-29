@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { LIKE_COST, LIKE_HINT, SOURCES, SPARE_COST } from './api.js';
+import { LIKE_COST, LIKE_HINT, SOURCES, sourcesFor, SPARE_COST } from './api.js';
 import { LIKE_WAIT } from './ask.js';
 import { Swatches } from './Palette.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
 import { PanelButton } from './Panels.jsx';
-import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, startSearch, toggleImage, visible } from './project.js';
+import { dropImage, editSearch, hasRun, inUse, isAdded, isEdited, isFilm, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, setKind, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
@@ -32,6 +32,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
   const search = searchOf(project);
   const { id } = search;
   const images = visible(search);
+  const video = search.kind === 'video';
   const waiting = SOURCES.filter((s) => search.sources.includes(s.id) && locked.ids.includes(s.id));
   // With nothing else chosen, a source without its key was asked too.
   const edited = isEdited(search, waiting.length < search.sources.length ? (s) => !locked.ids.includes(s) : undefined);
@@ -70,9 +71,12 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
         />
       </Presence>
       <div className="tools">
-        <Sources like={Boolean(search.like)} spare={spare} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
+        <div className="kinds" role="group" aria-label="What to look for">
+          {[['image', 'Images'], ['video', 'Videos']].map(([kind, label]) => <button key={kind} type="button" className="round" aria-label={label} title={label} aria-pressed={video === (kind === 'video')} onClick={() => change((p) => setKind(p, kind))}><Icon name={kind} size={17} /></button>)}
+        </div>
+        <Sources kind={search.kind} like={Boolean(search.like)} spare={spare && !video} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
         {status.museums && <small role="status">Museums coming…</small>}
-        {left !== null && !spare && <small className="left" title="Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.">{left} <span>searches </span>left</small>}
+        {left !== null && (!spare || video) && <small className="left" title={video ? 'Google Videos, Pinterest, Instagram and TikTok each use one search. Film Archives and Pexels are free.' : 'Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.'}>{left} <span>searches </span>left</small>}
         <label className="scale" title="Image size">
           <input type="range" min="0.5" max="2.4" step="0.05" aria-label="Image size" value={scale} onChange={(e) => onScale(Number(e.target.value))} />
           <svg aria-hidden="true" width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="1" y="8" width="7" height="7" rx="1.5" /><rect x="11" y="1" width="14" height="14" rx="2.5" /></svg>
@@ -104,7 +108,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
           ))}
         </div>
         <p className="status" role="status">
-          {status.busy ? (search.like ? LIKE_WAIT : 'Searching…') : status.error ?? (done && !images.length ? 'No images found. Try other words.' : '')}
+          {status.busy ? (search.like ? LIKE_WAIT : 'Searching…') : status.error ?? (done && !images.length ? `No ${video ? 'videos' : 'images'} found. Try other words.` : '')}
           {!status.busy && search.missing.length > 0 && ` Not answering right now: ${search.missing.join(', ')}.`}
         </p>
         {!status.busy && !status.museums && !edited && done && search.more.length > 0 && (
@@ -130,33 +134,34 @@ function Tile({ image, order, searchId, added, onAdd, onDrop, onLike, onOpen }) 
       </button>
       <RemoveButton className="mark" label="Remove from this search" onClick={onDrop} />
       <button type="button" className="round add" aria-label={added ? 'Take off the canvas' : 'Add to the canvas'} title={added ? 'Take off the canvas' : 'Add to the canvas, or drag it there'} aria-pressed={added} onClick={onAdd}><Icon name="check" weight={2.6} /></button>
-      <button type="button" className="like" title={LIKE_HINT} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
+      <button type="button" className="like" title={isFilm(image) ? `Finds images like this frame. ${LIKE_HINT}` : LIKE_HINT} onClick={onLike}><Icon name="image" size={16} />More Like This</button>
     </div>
   );
 }
 
-function Sources({ like, spare, credits, chosen, onChange }) {
+function Sources({ kind, like, spare, credits, chosen, onChange }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
-  const names = SOURCES.filter((s) => chosen.includes(s.id)).map((s) => s.label);
-  const label = names.length === SOURCES.filter((s) => !s.off).length && names.length > 1 ? 'All sources' : names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
+  const places = sourcesFor(kind);
+  const names = places.filter((s) => chosen.includes(s.id)).map((s) => s.label);
+  const label = names.length === places.filter((s) => !s.off).length && names.length > 1 ? 'All sources' : names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
   const flip = (id) => {
     const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id];
     if (next.length) onChange(next);
   };
-  const cost = SOURCES.filter((s) => s.web && chosen.includes(s.id)).length;
+  const cost = places.filter((s) => s.web && chosen.includes(s.id)).length;
   return (
     <div className="sources" ref={box}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label}<Icon name="down" size={14} weight={2.2} /></button>
       <Presence when={open}>
         <div className="menu" role="group" aria-label="Where to search">
-          {SOURCES.map((s) => (
+          {places.map((s) => (
             <button key={s.id} type="button" disabled={s.off} title={s.off ? 'Not part of this version' : undefined} aria-pressed={chosen.includes(s.id)} onClick={() => flip(s.id)}>
               {s.label}<i><Icon name="check" size={13} weight={3} /></i>
             </button>
           ))}
           <small>
-            {!cost && (SOURCES.some((s) => s.off) ? 'This version searches museums only, and shows works that are public domain or CC0' : 'Free, no searches used')}
+            {!cost && (places.some((s) => s.off) ? `This version searches ${kind === 'video' ? 'film archives' : 'museums'} only, and shows works that are public domain or CC0` : 'Free, no searches used')}
             {cost > 0 && (like ? `Uses ${LIKE_COST} Serper credits each time${credits === null ? '' : `, ${credits.toLocaleString('en-US')} left`}` : spare ? `Uses ${cost * SPARE_COST} Serper credits each time` : `Uses ${cost} of your searches each time`)}
           </small>
         </div>

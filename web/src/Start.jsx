@@ -4,6 +4,7 @@ import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
 import { isCalm, Presence, useGlide } from './motion.jsx';
+import { MEDIA } from './video.js';
 import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
 
 const WAYS = [
@@ -13,7 +14,10 @@ const WAYS = [
 ];
 const PAGE = 60; // projects shown before See More
 
-export function Start({ look, error, onBegin, onOpen, onDelete }) {
+export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
+  const [make, setMake] = useState('image');
+  const video = make === 'video';
+  const onBegin = (how) => start({ make, ...how });
   const [way, setWay] = useState('search');
   const [before, setBefore] = useState(''); // the way that was open until now, so its word can leave
   const [text, setText] = useState('');
@@ -114,7 +118,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
     <div className={`start ${first ? 'first' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
       <canvas key={look} ref={canvas} aria-hidden="true" width="1440" height="900" />
       <main>
-        <h1>I want to make <MakePicker open={choosing} onOpen={setChoosing} /></h1>
+        <h1>I want to make <MakePicker make={make} onMake={setMake} open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>
           <div className="behind" aria-hidden="true">
             {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
@@ -124,7 +128,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
               <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
                 <Icon name={w.icon} size={22} weight={2} />
                 <b>{w.label}</b>
-                <span>{w.hint}</span>
+                <span>{video && w.id === 'prompt' ? 'Describe a video' : w.hint}</span>
               </button>
             ))}
           </div>
@@ -137,7 +141,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
                 {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
                   <>
                     <button type="button" className="round by-image" aria-label="Add images" title="Add images to your prompt, or drop them here" onClick={() => files.current.click()}><Icon name="addImage" size={21} /></button>
-                    <input ref={files} type="file" hidden accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+                    <input ref={files} type="file" hidden accept={MEDIA} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
                     {(images.length > 0 || adding > 0) && (
                       <ul className="taken" aria-label="Images in your prompt">
                         {images.map((image) => (
@@ -154,7 +158,7 @@ export function Start({ look, error, onBegin, onOpen, onDelete }) {
                 <input
                   ref={input} autoFocus value={text}
                   aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? 'Find reference images to describe your idea' : images.length ? 'Describe what to make with them' : 'Describe the image you see in your head'}
+                  placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : 'Drop images to add them') : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <button className="accent">{way === 'search' ? 'Search' : 'Start'}</button>
@@ -251,7 +255,7 @@ function Card({ project, onOpen, onCopy, onDelete }) {
 }
 
 /** The word in the title that opens into a list. The rest of the screen steps aside while it is open. */
-function MakePicker({ open, onOpen }) {
+function MakePicker({ make, onMake, open, onOpen }) {
   const box = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -268,11 +272,12 @@ function MakePicker({ open, onOpen }) {
   return (
     <span className={`make ${open ? 'choosing' : ''}`} ref={box}>
       <button type="button" aria-expanded={open} onClick={() => onOpen(!open)}>
-        <span>images</span>
+        <span>{make === 'video' ? 'video' : 'images'}</span>
         <Icon name="down" size={30} weight={2.4} />
       </button>
       <span className="others" role="list" aria-hidden={!open}>
-        {['video', '3D'].map((word) => <span key={word} role="listitem">{word} <small>Coming soon</small></span>)}
+        <span role="listitem"><button type="button" tabIndex={open ? 0 : -1} onClick={() => { onMake(make === 'video' ? 'image' : 'video'); onOpen(false); }}>{make === 'video' ? 'images' : 'video'}</button></span>
+        <span role="listitem">3D <small>Coming soon</small></span>
       </span>
     </span>
   );

@@ -368,7 +368,7 @@ body.resizing .workspace { transition: none; }
 /* Canvas */
 .canvas > header, .strip { z-index: 5; }
 section.canvas { position: relative; min-width: 0; overflow: hidden; }
-section.canvas > header { position: absolute; top: 14px; left: 16px; height: 42px; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 15px; pointer-events: none; }
+section.canvas > header { position: absolute; top: 14px; left: 16px; height: 42px; max-width: calc(100% - 190px); display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 15px; pointer-events: none; }
 section.canvas > header > * { pointer-events: auto; }
 section.canvas > header .round { width: 38px; height: 38px; }
 .empty { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 0 24px 0 100px; color: var(--quiet); font-size: 16px; text-align: center; pointer-events: none; }
@@ -815,6 +815,38 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 :is([data-screen=open], [data-screen=home])::view-transition-old(root) { animation: vanish .14s ease-out both; }
 :is([data-screen=open], [data-screen=home])::view-transition-new(root) { animation: appear .34s .09s cubic-bezier(.2, 0, .3, 1) both; }
 @keyframes vanish { to { opacity: 0; } }
+
+/* Videos. A still picture until the pointer is on it. */
+.film { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.film > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.film > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.film[data-bare] > img { min-height: 0; aspect-ratio: 9 / 12; }
+.film > video[data-ready] { opacity: 1; }
+.film > small { position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; background: rgb(9 7 13 / .78); color: #fff !important; font-size: 12px !important; font-weight: 600; line-height: 1; transition: opacity .16s; pointer-events: none; }
+[data-key]:hover > * > .film > small, [data-key]:hover > .film > small { opacity: 0; }
+:is(.shelf .row, .summary, .folded, .query, .small) .film > small { display: none; }
+.film .small, .small .film { border-radius: 8px; }
+.kinds { display: flex; flex: none; gap: 2px; }
+.kinds button { width: 32px; height: 32px; color: var(--quiet); box-shadow: none !important; background-color: transparent; }
+.kinds [aria-pressed=true] { background-color: var(--ct-hover); color: var(--fg); }
+.output-menu { position: absolute; top: 14px; right: 16px; z-index: 6; }
+.output-menu > button { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px 0 18px; border-radius: 99px; background-color: var(--panel); font-weight: 600; white-space: nowrap; }
+.output-menu > button span { margin-right: -4px; }
+.output-menu .menu { top: 50px; right: 0; left: auto; width: 170px; transform-origin: calc(100% - 40px) 0; }
+.output-menu .menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; font-weight: 600; }
+.output-menu .menu button > svg:last-child:not(:first-child) { margin-left: auto; }
+.output-menu .menu [aria-pressed=true] { background-color: var(--ct); }
+.canvas:has(.output-menu [aria-expanded=true]) .output-menu { z-index: 8; }
+.large figure.is-video { flex-direction: column; }
+.large figure > video { width: 100%; min-height: 0; max-height: 100%; border-radius: 12px; background: #000; object-fit: contain; }
+/* The player has its own controls at the bottom, so these sit at the top. */
+.large figure.is-video > :is(a, .save) { top: 12px; bottom: auto; }
+.preview.is-video > :is(video, img) { display: block; width: min(1100px, 88vw); height: calc(94vh - 120px); border-radius: 8px; background: #09070d; object-fit: contain; }
+@container canvas (max-width: 360px) { .output-menu > button span { display: none; } }
+@container searches (max-width: 430px) { .tools .scale svg { display: none; } }
+.controls .pick > button small { overflow: hidden; text-overflow: ellipsis; }
+.choosing .others button { pointer-events: auto; }
+.others button { font: inherit; letter-spacing: inherit; color: inherit; }
 
 /* Pointing at something. Its words fill with moving blue and purple ink, its icon turns purple, and a light tint lies over its fill.
    Everything keeps its place and its shadow. The ink is always there but clear, so it can fade out as softly as it fades in. */

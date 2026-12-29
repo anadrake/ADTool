@@ -59,6 +59,8 @@ Start screen (a prompt with your own images, a search in words or by an image yo
 
 Under a finished image, **Use These Inputs** puts the canvas back as it was when the image was made, and **Make Another** runs the same request once more. **Export All** saves every finished image of the project as one zip.
 
+**Video**: the menu at the top right of the canvas switches a project between Output Image and Output Video. Everything else stays the same. Videos in a search play while you point at them, and videos on the canvas can be references, also only for their motion. Gemini Omni sees 3 seconds of up to 3 videos (1 when the result is longer than 10 seconds). Open a video on the canvas and press **Use From Here** to choose which seconds. Other models get a still picture. It runs on the same Google key as Nano Banana, at about 7 cents a second in 720p. Without web search, videos come from the Internet Archive and Wikimedia Commons, and only ones marked public domain or CC0.
+
 Images cost money on your own key. The Generate bar shows this month's spending, and the app stops at the monthly limit in Settings ($20 to start). Results are kept in `data/` even if you close the page.
 
 **Backup** in Settings saves every project, result and Library item in one zip, without your keys. Adding from a backup brings back what is missing and never replaces what is there.

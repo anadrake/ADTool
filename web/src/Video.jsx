@@ -1,0 +1,119 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isAdded, isOnCanvas } from './project.js';
+import { Icon, useDismiss } from './ui.jsx';
+import { Presence } from './motion.jsx';
+import { CLIP, clock } from './video.js';
+
+const PART = 8; // seconds of a long video that play over and over
+
+/** Plays a video in place of its still picture while the pointer is on it, or on the buttons over it. */
+export function Film({ image, children }) {
+  const holder = useRef(null);
+  const [on, setOn] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [bare, setBare] = useState(false); // its still picture is gone, so its own first frame takes the place
+  const src = image.clip ?? image.video;
+  const from = image.clip ? 0 : image.from ?? 0;
+  useEffect(() => {
+    const area = holder.current.closest('[data-key]') ?? holder.current;
+    if (!src) return undefined;
+    let timer;
+    // Passing over on the way to something else starts nothing.
+    const enter = () => { timer = setTimeout(() => setOn(true), 120); };
+    const leave = () => {
+      clearTimeout(timer);
+      setOn(false);
+      setReady(false);
+    };
+    const lost = (e) => e.target.tagName === 'IMG' && setBare(true);
+    const here = holder.current;
+    here.addEventListener('error', lost, true);
+    area.addEventListener('pointerenter', enter);
+    area.addEventListener('pointerleave', leave);
+    return () => {
+      leave();
+      here.removeEventListener('error', lost, true);
+      area.removeEventListener('pointerenter', enter);
+      area.removeEventListener('pointerleave', leave);
+    };
+  }, [src]);
+  return (
+    <span className="film" ref={holder} data-bare={bare ? '' : undefined}>
+      {children}
+      {bare && !on && <video src={`${src}#t=${from || 0.1}`} muted playsInline preload="metadata" data-ready="" />}
+      {on && (
+        <video
+          src={src} muted loop autoPlay playsInline data-ready={ready ? '' : undefined}
+          onLoadedMetadata={(e) => { if (from) e.currentTarget.currentTime = from; }} onPlaying={() => setReady(true)}
+          onTimeUpdate={(e) => { if (e.currentTarget.currentTime > from + PART) e.currentTarget.currentTime = from; }}
+        />
+      )}
+      <small>{image.duration ? clock(image.duration) : <Icon name="play" size={11} weight={2.4} />}</small>
+    </span>
+  );
+}
+
+/** A video on its own, with sound and controls. `onFrom` picks the seconds a model may see. */
+export function VideoPreview({ image, preview, project, onMove, onAdd, onFrom, onClose }) {
+  const dialog = useRef(null);
+  const player = useRef(null);
+  const [lost, setLost] = useState(false);
+  useLayoutEffect(() => dialog.current.showModal(), []);
+  const close = () => {
+    dialog.current.dataset.leaving = '';
+    setTimeout(onClose, 180);
+  };
+  const added = preview.found && isAdded(project, image.id);
+  const src = lost ? null : image.video ?? image.clip;
+  const canPick = Boolean(image.video) && image.duration > CLIP && isOnCanvas(project, image.id);
+  const keys = (e) => {
+    // On the player itself the arrows wind the video.
+    if (e.target === player.current) return;
+    if (e.key === 'ArrowRight') onMove(1);
+    if (e.key === 'ArrowLeft') onMove(-1);
+  };
+  return (
+    <dialog ref={dialog} className="preview is-video" aria-label={image.title} onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={keys} onClick={(e) => e.target === dialog.current && close()}>
+      <i className="sheet" />
+      {src
+        ? <video key={src} ref={player} src={src} poster={image.thumbUrl} controls autoPlay loop playsInline onLoadedMetadata={(e) => { if (image.from) e.currentTarget.currentTime = image.from; }} onError={() => setLost(true)} />
+        : <img src={image.thumbUrl} alt={image.title} />}
+      <footer>
+        <div>
+          <b>{image.title}</b>
+          <span>{canPick ? `References use the ${CLIP} seconds from ${clock(image.from ?? 0)}` : [image.artist, image.source, image.license, !image.video && 'Preview only'].filter(Boolean).join(' · ')}</span>
+        </div>
+        {canPick && <button type="button" className="quiet" title={`A video model sees ${CLIP} seconds of a reference`} onClick={() => onFrom(Math.floor(player.current.currentTime * 10) / 10)}>Use From Here</button>}
+        {preview.images.length > 1 && (
+          <>
+            <button type="button" className="round" aria-label="Previous" onClick={() => onMove(-1)}><Icon name="left" /></button>
+            <button type="button" className="round" aria-label="Next" onClick={() => onMove(1)}><Icon name="right" /></button>
+          </>
+        )}
+        {/^https?:/.test(image.pageUrl) && <a href={image.pageUrl} target="_blank" rel="noreferrer">Source<Icon name="out" size={16} /></a>}
+        {preview.found && <button type="button" className="accent" disabled={added} onClick={onAdd}>{added ? 'Added' : 'Add'}</button>}
+        <button type="button" className="round" aria-label="Close" onClick={close}><Icon name="x" /></button>
+      </footer>
+    </dialog>
+  );
+}
+
+const MAKES = [['image', 'Image', 'image'], ['video', 'Video', 'video']];
+
+/** What the project makes, at the top right of the canvas. */
+export function OutputMenu({ make, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useDismiss(open, () => setOpen(false));
+  return (
+    <div className="output-menu" ref={box}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><span>Output </span>{make === 'video' ? 'Video' : 'Image'}<Icon name="down" size={14} weight={2.2} /></button>
+      <Presence when={open}>
+        <div className="menu" role="group" aria-label="What to make">
+          {MAKES.map(([id, label, icon]) => (
+            <button key={id} type="button" aria-pressed={make === id} onClick={() => { setOpen(false); onPick(id); }}><Icon name={icon} size={18} />{label}{make === id && <Icon name="check" size={16} weight={2.4} />}</button>
+          ))}
+        </div>
+      </Presence>
+    </div>
+  );
+}

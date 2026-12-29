@@ -3,7 +3,9 @@ import { openBackup } from './backup.js';
 import { saveKey } from './keys.js';
 import { openLibrary } from './library.js';
 import * as google from './models/google.js';
+import * as omni from './models/omni.js';
 import * as openai from './models/openai.js';
+import { models as openrouterVideo } from './models/openrouter-video.js';
 import { models as openrouter } from './models/openrouter.js';
 import { openStore } from './projects.js';
 import { openRuns } from './runs.js';
@@ -13,6 +15,7 @@ import { openSimilar } from './similar/index.js';
 
 const MAX_SEARCH_IMAGE = 1_000_000;
 const MAX_UPLOAD = 30_000_000;
+const MAX_FILE = 300_000_000; // a video of your own
 const MAX_BACKUP = 2_000_000_000;
 
 /**
@@ -26,7 +29,7 @@ const MAX_BACKUP = 2_000_000_000;
 export function openApp({ folder, envFile, look, leaveOut = [], env = process.env }) {
   const store = openStore(folder);
   const library = openLibrary(folder);
-  const models = new Map([google, openai, ...openrouter].map((m) => [m.id, m]));
+  const models = new Map([google, openai, ...openrouter, omni, ...openrouterVideo].map((m) => [m.id, m]));
   const connectable = new Map([...models.values(), ...services.filter((s) => (!s.web || hasWebSearch(env)) && !leaveOut.includes(s.id))].map((s) => [s.id, s]));
   const runs = openRuns(folder, store, models, { env });
   const backup = openBackup(folder, { store, runs, library });
@@ -46,7 +49,7 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
   /** What the start screen shows of a project: how many images it has made, and the newest. */
   async function withResults(project) {
     const made = (await runs.list(project.id).catch(() => [])).flatMap((r) => r.images).filter((i) => i.status === 'done');
-    return { ...project, made: made.length, results: made.slice(0, 3).map((i) => i.url) };
+    return { ...project, made: made.length, results: made.map((i) => i.poster ?? i.url).filter((url) => !/\.(mp4|webm)$/.test(url)).slice(0, 3) };
   }
 
   /**
@@ -66,7 +69,7 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
       }
     };
 
-    if (area === 'files' && sending) return store.addFile(await read(MAX_UPLOAD));
+    if (area === 'files' && sending) return store.addFile(await read(MAX_FILE));
     if (area === 'projects' && !id) return Promise.all((await store.list()).map(withResults));
     if (area === 'projects') {
       if (sending) {
@@ -86,7 +89,11 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
       return sending ? library.add(await json()) : library.list();
     }
     if (area === 'runs' && id) {
-      if (!sending) return { runs: await runs.list(id), usage: await runs.getUsage() };
+      if (method === 'GET') return { runs: await runs.list(id), usage: await runs.getUsage() };
+      if (method === 'PUT') {
+        const { image, poster } = await json();
+        return runs.setPoster(id, image, poster);
+      }
       await store.load(id);
       return runs.start(id, await json());
     }
@@ -97,7 +104,7 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
     }
     if (area === 'style' && sending) return similar.style(await json());
     if (area === 'models' && !id) {
-      return [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, sizes: m.sizes, service: m.service, connected: Boolean(env[m.envName]) }));
+      return [...connectable.values()].map((m) => ({ id: m.id, kind: models.has(m.id) ? m.kind ?? 'image' : 'search', label: m.label, use: m.use, keyPage: m.keyPage, maxReferences: m.maxReferences, sizes: m.sizes, shapes: m.shapes, lengths: m.lengths, prices: m.prices, edits: m.edits, videosFor: m.lengths?.map(m.maxVideos), service: m.service, connected: Boolean(env[m.envName]) }));
     }
     if (area === 'models' && sending) {
       const model = connectable.get(id);

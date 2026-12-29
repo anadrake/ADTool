@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewport } from '@xyflow/react';
 import { addFiles, LIKE_HINT } from './api.js';
-import { addOwnImages, addPalette, addPrompt, addSketch, editBox, heightOf, isGroup, isPalette, isSketch, paletteOf, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
+import { addOwnImages, addPalette, addPrompt, addSketch, editBox, heightOf, isFilm, isGroup, isPalette, isSketch, paletteOf, placeBox, putImage, removeBox, removeImage, styleOf, toggleUse, UNNAMED, USES, usesOf, useWords, widthOf } from './project.js';
 import { SaveButton } from './Library.jsx';
 import { fly, isCalm, leave, Presence, smooth, spring, Thumb, useGlide, useGrow } from './motion.jsx';
 import { Picker, Strips } from './Palette.jsx';
 import { SketchPad, StepButtons, useSteps } from './Sketch.jsx';
+import { MEDIA, PICTURES } from './video.js';
+import { OutputMenu } from './Video.jsx';
 import { cameFrom, carried, carriedBox, carriesBox, carry, Icon, Picture, RemoveButton, useFirst } from './ui.jsx';
 
 const nodeTypes = { box: Box };
@@ -19,7 +21,7 @@ export function Canvas(props) {
   return <ReactFlowProvider><Board {...props} /></ReactFlowProvider>;
 }
 
-function Board({ project, layout, folded, viewport, panels, change, update, shelf, onFindMore, onMoreLike, onLibrary, onUndo, onPreview, children }) {
+function Board({ project, layout, folded, viewport, panels, change, update, shelf, onFindMore, onMoreLike, onLibrary, make, onMake, onUndo, onPreview, children }) {
   const flow = useReactFlow();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [problem, setProblem] = useState('');
@@ -41,10 +43,10 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
       }
     }
     setNodes((old) => project.boxes.map((box) => ({
-      ...old.find((n) => n.id === box.id), id: box.id, type: 'box', dragHandle: '.box', position: { x: box.x, y: box.y }, data: { box, ...actions },
+      ...old.find((n) => n.id === box.id), id: box.id, type: 'box', dragHandle: '.box', position: { x: box.x, y: box.y }, data: { box, make, ...actions },
     })));
     // Only when the boxes change, not each time one is dragged a little.
-  }, [project.boxes, actions, setNodes]);
+  }, [project.boxes, make, actions, setNodes]);
 
   /** The size of the canvas, or the one it is about to have while the panels are still moving. */
   const room = () => {
@@ -226,13 +228,14 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
         {!panels.open.search && onUndo && <button type="button" className="round" aria-label="Undo" title="Undo" onClick={onUndo}><Icon name="undo" size={16} /></button>}
         {problem && <span className="problem" role="alert">{problem}</span>}
       </header>
-      {!project.boxes.length && <p className="empty">{panels.open.search ? 'Drag images here to start' : 'Add a prompt, search, sketch or images to start'}</p>}
+      <OutputMenu make={make} onPick={onMake} />
+      {!project.boxes.length && <p className="empty">{panels.open.search ? `Drag ${make === 'video' ? 'videos or images' : 'images'} here to start` : `Add a prompt, search, sketch or ${make === 'video' ? 'media' : 'images'} to start`}</p>}
       <div className="strip" role="group" aria-label="Add inputs">
         <span>Add</span>
         <button type="button" title="Prompt" onClick={() => change((p) => addPrompt(p))}><Icon name="prompt" size={20} />Prompt</button>
         <button type="button" title="Search" onClick={onFindMore}><Icon name="search" size={20} />Search</button>
         <button type="button" title="Sketch" onClick={() => change((p) => addSketch(p))}><Icon name="pencil" size={20} />Sketch</button>
-        <label title="Images"><Icon name="image" size={20} />Images<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { addPictures([...e.target.files]); e.target.value = ''; }} /></label>
+        <label title={make === 'video' ? 'Your own videos and images' : 'Images'}><Icon name="image" size={20} />{make === 'video' ? 'Media' : 'Images'}<input type="file" accept={MEDIA} multiple onChange={(e) => { addPictures([...e.target.files]); e.target.value = ''; }} /></label>
         <button type="button" title="Color" onClick={openColors}><Icon name="color" size={20} />Color</button>
         <button type="button" title="Library" aria-pressed={shelf} onClick={onLibrary}><Icon name="folder" size={20} />Library</button>
       </div>
@@ -241,19 +244,20 @@ function Board({ project, layout, folded, viewport, panels, change, update, shel
   );
 }
 
-function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
+function Box({ data: { box, make, change, update, onPreview, onMoreLike } }) {
   const first = useFirst(box.id);
   const size = useGrow();
   const images = useGlide();
   const group = isGroup(box);
   const sketch = isSketch(box);
   const palette = isPalette(box);
+  const added = isFilm(box.images?.[0]) ? 'Added Video' : 'Added Image';
   const kind = palette ? 'palette' : sketch ? 'sketch' : !box.images ? 'prompt' : group ? 'images' : 'images one';
   return (
-    <section ref={size} className={`box ${kind} ${first ? 'new' : ''}`} data-id={box.id} aria-label={box.images && !group ? 'Added Image' : box.name}>
+    <section ref={size} className={`box ${kind} ${first ? 'new' : ''}`} data-id={box.id} aria-label={box.images && !group ? added : box.name}>
       <header>
         <RemoveButton label={group ? 'Remove this group' : 'Remove'} size={13} onClick={() => change((p) => removeBox(p, box.id))} />
-        {!group ? <h2>{box.images ? 'Added Image' : box.name}</h2> : (
+        {!group ? <h2>{box.images ? added : box.name}</h2> : (
           <input className="nodrag" aria-label="Name" value={box.name} onChange={(e) => update((p) => editBox(p, box.id, { name: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         )}
         {(box.images || box.ink || box.picture || box.colors?.length > 0 || box.text?.trim()) && <SaveButton box={box} size={15} />}
@@ -269,7 +273,7 @@ function Box({ data: { box, change, update, onPreview, onMoreLike } }) {
           {group && <button type="button" className="like nodrag" title={`For this whole group. ${LIKE_HINT}`} onClick={() => onMoreLike(box)}><Icon name="image" size={16} />More Like These</button>}
         </>
       ) : palette ? <Palette box={box} change={change} update={update} /> : sketch ? <Sketch box={box} change={change} /> : (
-        <textarea className="nodrag nowheel" aria-label="Prompt" placeholder="Describe the image you want" value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />
+        <textarea className="nodrag nowheel" aria-label="Prompt" placeholder={`Describe the ${make} you want`} value={box.text} onChange={(e) => update((p) => editBox(p, box.id, { text: e.target.value }))} />
       )}
     </section>
   );
@@ -333,7 +337,7 @@ function UseChoices({ box, name, place, onPick, inert, 'data-leaving': leaving }
   const uses = usesOf(box);
   return (
     <div {...menu} className="menu use-menu nodrag" role="group" aria-label={`Use ${name} for`} inert={inert} data-leaving={leaving}>
-      {USES.map(({ id, label }) => (
+      {USES.filter((u) => u.id !== 'motion' || uses.includes('motion') || box.images.some(isFilm)).map(({ id, label }) => (
         <button key={id} type="button" aria-pressed={uses.includes(id)} onClick={() => onPick(id)}>
           <Icon name={id} size={19} />
           <span>{label}{id === 'style' && isGroup(box) && styleOf(box) && <small>{styleOf(box)}</small>}</span>
@@ -353,7 +357,7 @@ function Sketch({ box, change }) {
   async function upload(files) {
     setProblem('');
     try {
-      const [picture] = await addFiles(files);
+      const [picture] = await addFiles(files.filter((f) => f.type.startsWith('image/')));
       steps.set({ picture });
     } catch (err) {
       setProblem(err.message);
@@ -370,7 +374,7 @@ function Sketch({ box, change }) {
         </div>
         {box.ink || box.picture
           ? <button type="button" className="nodrag" onClick={() => steps.set({ ink: '', picture: undefined })}>Clear</button>
-          : <label className="nodrag">Upload<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} /></label>}
+          : <label className="nodrag">Upload<input type="file" accept={PICTURES} onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} /></label>}
       </div>
       {problem && <small className="problem" role="alert">{problem}</small>}
     </div>

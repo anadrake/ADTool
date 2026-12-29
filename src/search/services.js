@@ -1,4 +1,5 @@
 import * as europeana from './providers/europeana.js';
+import * as pexels from './providers/pexels.js';
 import * as smithsonian from './providers/smithsonian.js';
 import { SearchError } from './http.js';
 import { searchesLeft } from './serpapi-client.js';
@@ -16,6 +17,7 @@ export const services = [
     checkKey: (key, { fetch = globalThis.fetch } = {}) => searchesLeft({ env: { SERPAPI_KEY: key }, fetch }),
   },
   { web: true, id: 'serper', label: 'Serper', use: 'More Like This', envName: 'SERPER_KEY', keyPage: { name: 'Serper', url: 'https://serper.dev/api-keys' }, checkKey: checkSerper },
+  { web: true, id: 'pexels', label: 'Pexels', use: 'Optional and free, stock videos', envName: 'PEXELS_KEY', keyPage: { name: 'Pexels', url: 'https://www.pexels.com/api/' }, checkKey: tryMuseum(pexels, 'PEXELS_KEY') },
   { id: 'smithsonian', label: 'Smithsonian', use: 'Optional and free, one more museum', envName: 'SMITHSONIAN_KEY', keyPage: { name: 'Data.gov', url: 'https://api.data.gov/signup/' }, checkKey: tryMuseum(smithsonian, 'SMITHSONIAN_KEY') },
   { id: 'europeana', label: 'Europeana', use: 'Optional and free, European museums', envName: 'EUROPEANA_KEY', keyPage: { name: 'Europeana', url: 'https://www.europeana.eu' }, checkKey: tryMuseum(europeana, 'EUROPEANA_KEY') },
 ];
