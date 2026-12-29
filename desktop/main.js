@@ -93,6 +93,11 @@ function show() {
     outside(event.url);
   });
 
+  page.on('context-menu', (_, about) => {
+    const items = textMenu(page, about);
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
+
   // In full screen the window buttons are gone, so the top bar needs no room for them.
   const fill = () => page.executeJavaScript(`document.documentElement.toggleAttribute('data-filled', ${win.isFullScreen()})`).catch(() => {});
   win.on('enter-full-screen', fill);
@@ -104,6 +109,21 @@ function show() {
     closeWindow();
   });
   win.loadURL(HOME);
+}
+
+/** What a right click on text offers: corrections for a misspelled word first, then the usual copy and paste. */
+function textMenu(page, { isEditable, misspelledWord, dictionarySuggestions, selectionText, editFlags }) {
+  const line = { type: 'separator' };
+  const copy = { role: 'copy', enabled: editFlags.canCopy };
+  if (!isEditable) return selectionText.trim() ? [copy] : [];
+  const words = dictionarySuggestions.map((word) => ({ label: word, click: () => page.replaceMisspelling(word) }));
+  const spelling = !misspelledWord ? [] : [
+    ...(words.length ? words : [{ label: 'No Suggestions', enabled: false }]),
+    line,
+    { label: 'Learn Spelling', click: () => page.session.addWordToSpellCheckerDictionary(misspelledWord) },
+    line,
+  ];
+  return [...spelling, { role: 'cut', enabled: editFlags.canCut }, copy, { role: 'paste', enabled: editFlags.canPaste }, line, { role: 'selectAll' }];
 }
 
 /** Closes the window once the page has saved its last change. */
