@@ -884,5 +884,6 @@ button :is(small, i, p) { -webkit-text-fill-color: currentcolor; }
 [data-desktop] .nav { padding-left: 92px; transition: padding .3s; }
 [data-desktop][data-filled] .nav { padding-left: 16px; }
 [data-desktop] .nav, [data-desktop] .app:not(:has(> .nav))::before { -webkit-app-region: drag; }
-[data-desktop] .app:not(:has(> .nav))::before { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 10; height: 40px; }
+/* It ends before the buttons in the corner, so it can't take their clicks. */
+[data-desktop] .app:not(:has(> .nav))::before { content: ''; position: absolute; top: 0; left: 0; right: 290px; z-index: 10; height: 40px; pointer-events: none; }
 [data-desktop] :is(.nav button, .nav li, .settings, .links, dialog) { -webkit-app-region: no-drag; }
