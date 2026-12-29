@@ -183,7 +183,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
           </>
         )}
       </figure>
-      {image.status === 'done' && video && player && <Timeline video={player} src={image.url} />}
+      {image.status === 'done' && video && player && <Timeline video={player} src={image.url} poster={image.poster} seconds={run.seconds} />}
       <div className="made-with" hidden={image.status === 'working'}>
         {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
         <i />

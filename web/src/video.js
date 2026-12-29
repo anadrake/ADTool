@@ -59,28 +59,55 @@ export async function makeStill(src, at = 0.1) {
   }
 }
 
-/** Draws a row of the video's own frames, from start to end, until `signal` stops it. */
-export async function drawStrip(src, canvas, signal) {
-  const video = await openVideo(src, 0);
-  try {
-    const { width, height } = canvas.getBoundingClientRect();
-    if (signal.aborted || !width || !Number.isFinite(video.duration)) return;
-    const sharp = Math.min(2, devicePixelRatio);
-    Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
-    const shape = Math.min(1.4, video.videoWidth / video.videoHeight);
-    const count = Math.max(3, Math.min(14, Math.round(width / height / shape)));
-    const each = canvas.width / count;
-    const by = Math.max(each / video.videoWidth, canvas.height / video.videoHeight);
-    const [w, h] = [each / by, canvas.height / by]; // the middle part of a frame that fills its place
-    for (let i = 0; i < count && !signal.aborted; i += 1) {
-      const seeked = event(video, 'seeked');
-      video.currentTime = ((i + 0.5) / count) * video.duration;
-      await seeked;
-      canvas.getContext('2d').drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, i * each, 0, each, canvas.height);
+const FRAMES = 90; // the most that are kept, so a long video doesn't fill the memory
+const nextFrame = (video) => new Promise((done, fail) => {
+  const timer = setTimeout(() => fail(new Error('No picture came')), 4000);
+  const got = () => { clearTimeout(timer); done(); };
+  video.addEventListener('ended', got, { once: true });
+  video.requestVideoFrameCallback(got);
+});
+
+/**
+ * Plays a video once, fast and out of sight, and hands over small pictures of it: `onFrame(picture, time, duration)`.
+ * Jumping around in a video is slow, because a browser has to work its way there from the last whole picture.
+ * These are there at once. `video` is an empty, muted player that is in the page, which Safari insists on.
+ */
+export async function collectFrames(video, src, onFrame, signal) {
+  video.src = src;
+  const stop = () => { video.pause(); close(video); };
+  signal.addEventListener('abort', stop, { once: true });
+  video.playbackRate = 2;
+  await video.play();
+  const { duration } = video;
+  if (!Number.isFinite(duration)) throw new Error('How long this video is isn’t known');
+  const gap = Math.max(1 / 12, duration / FRAMES);
+  const by = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  const size = { resizeWidth: Math.round(video.videoWidth * by), resizeHeight: Math.round(video.videoHeight * by), resizeQuality: 'medium' };
+  let last = -1;
+  while (!signal.aborted) {
+    const at = video.currentTime;
+    if (at - last >= gap - 0.01 || video.ended) {
+      const picture = await createImageBitmap(video, size).catch(() => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: size.resizeWidth, height: size.resizeHeight });
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        return canvas;
+      });
+      if (signal.aborted) return picture.close?.();
+      onFrame(picture, at, duration);
+      last = at;
     }
-  } finally {
-    close(video);
+    if (video.ended) break;
+    await nextFrame(video);
   }
+  signal.removeEventListener('abort', stop);
+  return close(video);
+}
+
+/** Draws `picture` so that it fills a place on a canvas, cut off evenly where it is too large. */
+export function fill(paint, picture, x, y, width, height) {
+  const by = Math.max(width / picture.width, height / picture.height);
+  const [w, h] = [width / by, height / by];
+  paint.drawImage(picture, (picture.width - w) / 2, (picture.height - h) / 2, w, h, x, y, width, height);
 }
 
 const RECORDINGS = ['video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isAdded, isOnCanvas } from './project.js';
 import { Icon, useDismiss } from './ui.jsx';
 import { Presence } from './motion.jsx';
-import { CLIP, clock, drawStrip } from './video.js';
+import { CLIP, clock, collectFrames, fill } from './video.js';
 
 const PART = 8; // seconds of a long video that play over and over
 
@@ -100,26 +101,38 @@ export function VideoPreview({ image, preview, project, onMove, onAdd, onFrom, o
 
 const playOrPause = (video) => (video.paused ? video.play().catch(() => {}) : video.pause());
 
-/** A strip of the video's own frames to scrub through. It goes below the `video` it steers. */
-export function Timeline({ video, src }) {
+/** 2.43 seconds as 0:02.4 */
+const exact = (at) => `${clock(at)}.${Math.floor((at % 1) * 10)}`;
+
+/**
+ * A strip of the video's own frames to scrub through. It goes below the `video` it steers.
+ * While it is dragged, a small picture of each moment lies over the video until the video itself has got there.
+ */
+export function Timeline({ video, src, poster, seconds }) {
   const bar = useRef(null);
   const strip = useRef(null);
+  const reader = useRef(null);
   const slider = useRef(null);
+  const label = useRef(null);
+  const over = useRef(null);
+  const frames = useRef([]); // { picture, at }
   const held = useRef(null); // while the strip is held: whether the video was playing
   const next = useRef(null); // where to go once the frame before it has arrived
+  const length = () => (Number.isFinite(video.duration) ? video.duration : seconds) || 0;
 
   const show = (at) => {
-    const length = video.duration || 0;
-    bar.current?.style.setProperty('--at', length ? at / length : 0);
-    if (!slider.current) return;
-    slider.current.max = length || 1;
+    if (!bar.current) return;
+    const all = length();
+    bar.current.style.setProperty('--at', all ? at / all : 0);
+    slider.current.max = all || 1;
     slider.current.value = at;
-    slider.current.setAttribute('aria-valuetext', `${clock(at)} of ${clock(length)}`);
+    slider.current.setAttribute('aria-valuetext', `${clock(at)} of ${clock(all)}`);
+    label.current.textContent = exact(at);
   };
   useEffect(() => {
     let frame;
     const follow = () => {
-      if (held.current === null) show(video.currentTime);
+      if (held.current === null && next.current === null) show(video.currentTime);
       if (!video.paused) frame = requestAnimationFrame(follow);
     };
     const state = () => {
@@ -128,6 +141,8 @@ export function Timeline({ video, src }) {
     };
     const arrived = () => {
       if (next.current === null) {
+        // The video shows the exact moment now, so the small picture can go.
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (next.current === null && !video.seeking && over.current) over.current.hidden = true; }));
         if (held.current === null) show(video.currentTime);
         return;
       }
@@ -144,31 +159,63 @@ export function Timeline({ video, src }) {
   }, [video]);
   useEffect(() => {
     const stop = new AbortController();
-    drawStrip(src, strip.current, stop.signal).catch(() => {}); // Without the frames it is still a timeline.
-    return () => stop.abort();
+    const canvas = strip.current;
+    const { width, height } = canvas.getBoundingClientRect();
+    const sharp = Math.min(2, devicePixelRatio);
+    Object.assign(canvas, { width: Math.round(width * sharp), height: Math.round(height * sharp) });
+    const paint = canvas.getContext('2d');
+    let drawn = 0;
+    collectFrames(reader.current, src, (picture, at, all) => {
+      frames.current.push({ picture, at });
+      const count = Math.max(3, Math.min(14, Math.round(width / height / Math.min(1.4, picture.width / picture.height))));
+      const each = canvas.width / count;
+      for (; drawn < count && at >= Math.min(((drawn + 0.5) / count) * all, all - 0.1); drawn += 1) fill(paint, picture, drawn * each, 0, each, canvas.height);
+    }, stop.signal).catch(() => {}); // Without the frames it is still a timeline.
+    return () => {
+      stop.abort();
+      frames.current.forEach((f) => f.picture.close?.());
+      frames.current = [];
+    };
   }, [src]);
 
+  /** Shows the collected picture that is closest to a moment. */
+  const peek = (at) => {
+    const canvas = over.current;
+    const near = frames.current.reduce((best, f) => (!best || Math.abs(f.at - at) < Math.abs(best.at - at) ? f : best), null);
+    if (!near || Math.abs(near.at - at) > 0.5) return;
+    if (canvas.width !== near.picture.width || canvas.height !== near.picture.height) Object.assign(canvas, { width: near.picture.width, height: near.picture.height });
+    canvas.getContext('2d').drawImage(near.picture, 0, 0);
+    canvas.hidden = false;
+  };
   const go = (to) => {
-    const at = Math.max(0, Math.min(to, video.duration || 0));
+    const at = Math.max(0, Math.min(to, length()));
     show(at);
+    peek(at);
     if (video.seeking) next.current = at;
     else video.currentTime = at;
   };
   const follow = (e) => {
     const { left, width } = e.currentTarget.getBoundingClientRect();
-    go(((e.clientX - left) / width) * (video.duration || 0));
+    go(((e.clientX - left) / width) * length());
   };
   const hold = (e) => {
     if (e.button) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.dataset.held = '';
     held.current = !video.paused;
     video.pause();
+    video.controls = false; // They would lie over the picture.
+    // An iPhone loads nothing until a video plays.
+    if (video.readyState < 2) video.load();
+    video.removeAttribute('poster');
     follow(e);
   };
   const release = () => {
     if (held.current === null) return;
     const wasPlaying = held.current;
     held.current = null;
+    delete bar.current?.dataset.held;
+    video.controls = true;
     if (wasPlaying) video.play().catch(() => {});
   };
   const keys = (e) => {
@@ -179,11 +226,17 @@ export function Timeline({ video, src }) {
     e.preventDefault();
   };
   return (
-    <div className="frames" ref={bar} onPointerDown={hold} onPointerMove={(e) => held.current !== null && follow(e)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-      <canvas ref={strip} aria-hidden="true" />
-      <i />
-      <input ref={slider} type="range" min="0" step="any" defaultValue="0" aria-label="Timeline" onInput={(e) => go(Number(e.currentTarget.value))} onKeyDown={keys} />
-    </div>
+    <>
+      {createPortal(<canvas className="peek" ref={over} hidden aria-hidden="true" />, video.parentElement)}
+      <div className="frames" ref={bar} onPointerDown={hold} onPointerMove={(e) => held.current !== null && follow(e)} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+        <div style={{ backgroundImage: poster && `url("${poster}")` }}>
+          <video ref={reader} muted playsInline aria-hidden="true" tabIndex={-1} />
+          <canvas ref={strip} aria-hidden="true" />
+        </div>
+        <span><small ref={label} /></span>
+        <input ref={slider} type="range" min="0" step="any" defaultValue="0" aria-label="Timeline" onInput={(e) => go(Number(e.currentTarget.value))} onKeyDown={keys} />
+      </div>
+    </>
   );
 }
 
