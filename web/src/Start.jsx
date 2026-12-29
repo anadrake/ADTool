@@ -229,7 +229,7 @@ function Card({ project, onOpen, onCopy, onDelete }) {
   return (
     <li data-key={project.id}>
       <button type="button" className="card" aria-label={`Open ${project.name}`} onClick={onOpen}>
-        <span className={`cover n${pictures.length}`}>{pictures.map((src) => <img key={src} src={src} alt="" loading="lazy" onError={hide} />)}{project.made > 0 && <em>Output</em>}</span>
+        <span className={`cover n${pictures.length}`}>{pictures.map((src) => <img key={src} src={src} alt="" loading="lazy" onError={hide} />)}</span>
         <span className="title"><b>{project.name}</b> <span>{about(project)}</span></span>
       </button>
       <div className="more-menu" ref={box}>

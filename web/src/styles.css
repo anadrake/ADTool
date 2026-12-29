@@ -222,8 +222,6 @@ label:has(input[type=file]:focus-visible) { outline: 3px solid #7d6bff; outline-
 .start .title { display: flex; justify-content: space-between; gap: 10px; }
 .start .title :is(b, span) { overflow: hidden; text-overflow: ellipsis; }
 .start .title span { flex: none; }
-.start .cover { position: relative; }
-.cover em { position: absolute; top: 10px; left: 10px; padding: 6px 10px 7px; border-radius: 999px; background: rgb(9 7 13 / .72); color: #fff; font: 600 13px/1 'Familjen Grotesk', system-ui, sans-serif; }
 .more-menu > .round { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; background: var(--ink); color: #fff; opacity: 0; }
 .projects li:is(:hover, :has(:focus-visible)) .round, .more-menu > [aria-expanded=true] { opacity: 1; }
 .more-menu .menu { top: 52px; right: 10px; width: 170px; padding: 6px; border-radius: 14px; }
