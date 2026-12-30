@@ -51,7 +51,7 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
           {models.some((m) => m.kind === 'search') && <h3>Search</h3>}
           {list('search')}
           <Backup />
-          <small className="kept">{KEPT}</small>
+          <small className="kept">{KEPT} <a href="https://anadrake.github.io/ADTool/privacy" target="_blank" rel="noreferrer">Privacy Policy</a></small>
         </section>
       </Presence>
       <button type="button" className="round" aria-label="Settings" aria-expanded={open} onClick={() => onOpen(!open)}><Icon name="settings" size={22} /></button>
