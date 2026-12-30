@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { accountOf, accounts } from './accounts.js';
 import { loadReference } from './references.js';
 import { SearchError } from './search/index.js';
+import { VARIANCES, varied } from './variance.js';
 
 export const COUNTS = [1, 2, 4, 8];
 export const SHAPES = ['1:1', '3:4', '4:3', '9:16', '16:9'];
@@ -156,7 +157,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   /** Starts a run and returns it straight away. Its images fill in as they finish. */
   async function start(projectId, request) {
     const model = models.get(request.model);
-    const { prompt, count, shape, size, references = [], parent = null, note = '', boxes = null, seconds = null } = request;
+    const { prompt, count, shape, size, references = [], parent = null, note = '', boxes = null, seconds = null, variance = 'medium' } = request;
     if (!model) throw new SearchError('Choose a model', 400);
     const key = env[model.envName];
     if (!key) throw new SearchError(`Connect ${model.label} first`, 400);
@@ -166,13 +167,14 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     if (video) checkVideo(model, { count, shape, size, seconds, references, parent });
     else if (!COUNTS.includes(count) || !SHAPES.includes(shape) || !SIZES.includes(size)) throw new SearchError('Choose a number, shape and size', 400);
     if (!video && model.sizes && !model.sizes.includes(size)) throw new SearchError(`${model.label} makes images up to ${model.sizes.at(-1)}`, 400);
+    if (!VARIANCES.includes(variance)) throw new SearchError('Choose how much to vary', 400);
     if (!Array.isArray(references) || references.length > model.maxReferences) throw new SearchError(`${model.label} takes up to ${model.maxReferences} images`, 400);
 
     const runs = await list(projectId);
     await loadUsage();
 
     const run = {
-      id: randomUUID(), createdAt: now().getTime(), model: model.id, prompt, note, shape, size, references, parent,
+      id: randomUUID(), createdAt: now().getTime(), model: model.id, prompt, note, shape, size, variance, references, parent,
       ...(video && { kind: 'video', seconds }),
       // What was on the canvas, so that it can be put back.
       ...(Array.isArray(boxes) && { boxes }),
@@ -195,11 +197,12 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
     // An edit without its picture would make something unrelated.
     const stop = run.parent && !loaded[0] ? 'The image to change could not be read' : missing && missing === loaded.length ? 'None of the reference images could be read' : null;
 
-    await Promise.all(run.images.map(async (image) => {
+    const from = Math.floor(Math.random() * 8);
+    await Promise.all(run.images.map(async (image, i) => {
       try {
         if (stop) throw new SearchError(stop);
         const make = model.makeVideo ?? model.makeImage;
-        const { bytes, cost } = await make({ prompt: run.prompt, references: loaded.filter(Boolean), shape: run.shape, size: run.size, seconds: run.seconds, edit: Boolean(run.parent) }, key, { fetch });
+        const { bytes, cost } = await make({ prompt: run.parent ? run.prompt : varied(run.prompt, run.variance, i, from), references: loaded.filter(Boolean), shape: run.shape, size: run.size, seconds: run.seconds, edit: Boolean(run.parent) }, key, { fetch });
         pay(accountOf(model.envName), cost);
         const { url } = await store.addFile(bytes);
         Object.assign(image, { status: 'done', url, cost });

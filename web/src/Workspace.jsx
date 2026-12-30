@@ -201,7 +201,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     let trouble;
     try {
       const pictures = await Promise.all(references.map((r) => (r.ink === undefined ? asReference(r) : sketchToImage(r))));
-      trouble = await begin({ note, prompt, boxes, references: pictures, count: settings.count });
+      trouble = await begin({ note, prompt, boxes, references: pictures, count: settings.count, variance: settings.variance });
     } catch (err) {
       setStarting(false);
       trouble = err.message;
@@ -212,7 +212,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     setOpen(MAKING);
   }
   // The same request again, however the canvas has changed since.
-  const again = ({ model: maker, prompt, note, shape, size, seconds, references, parent, boxes }, count) => begin({ model: maker, prompt, note, shape, size, seconds, references, parent, boxes, count });
+  const again = ({ model: maker, prompt, note, shape, size, seconds, variance, references, parent, boxes }, count) => begin({ model: maker, prompt, note, shape, size, seconds, variance, references, parent, boxes, count });
   const goBack = (from) => {
     change((p) => bringBack(p, from));
     if (!open.canvas) panels.toggle('canvas');

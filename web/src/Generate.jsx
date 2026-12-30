@@ -6,9 +6,11 @@ import { Icon, useDismiss } from './ui.jsx';
 const COUNTS = [1, 2, 4, 8];
 const SHAPES = ['1:1', '3:4', '4:3', '9:16', '16:9'];
 const SIZES = ['1K', '2K', '4K'];
-export const DEFAULT_SETTINGS = { model: 'google', count: 4, shape: '3:4', size: '1K' };
-export const DEFAULT_VIDEO = { model: 'omni', count: 1, shape: '16:9', size: '720p', seconds: 5 };
+export const DEFAULT_SETTINGS = { model: 'google', count: 4, shape: '3:4', size: '1K', variance: 'medium' };
+export const DEFAULT_VIDEO = { model: 'omni', count: 1, shape: '16:9', size: '720p', seconds: 5, variance: 'medium' };
 const VIDEO_COUNTS = [1, 2, 4];
+
+const VARIANCES = { low: ['Low', 'Close to what you ask for'], medium: ['Medium', 'Small differences'], high: ['High', 'Each one a different take'] };
 
 const counted = (thing) => (n) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
@@ -49,10 +51,23 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
           ))}
 </>}
         </Pick>
-        <Pick label={video ? 'Videos' : 'Images'} shown={cost ? <span><b>{plural(settings.count)}</b><small><i className="roomy">About </i>{dollars(cost)}</small></span> : plural(settings.count)} options={video ? VIDEO_COUNTS : COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
-        {video && <Pick label="Length" shown={inSeconds(settings.seconds)} options={model?.lengths ?? [5]} name={inSeconds} value={settings.seconds} onPick={(seconds) => onChange({ seconds })} />}
-        <Pick label="Shape" shown={settings.shape} options={model?.shapes ?? SHAPES} value={settings.shape} onPick={(shape) => onChange({ shape })} />
-        <Pick label="Size" shown={settings.size} options={model?.sizes ?? SIZES} value={settings.size} onPick={(size) => onChange({ size })} />
+        <Pick label={video ? 'Videos' : 'Images'} shown={cost ? <span><b>{plural(settings.count)}</b><small title="An estimate">{dollars(cost)}</small></span> : plural(settings.count)} options={video ? VIDEO_COUNTS : COUNTS} name={plural} value={settings.count} onPick={(count) => onChange({ count })} />
+        <Pick
+          label="Variance" shown={<span><b>{VARIANCES[settings.variance][0]}</b><small>Variance</small></span>} said={VARIANCES[settings.variance][0]}
+          options={Object.keys(VARIANCES)} name={(v) => <span><b>{VARIANCES[v][0]}</b><small>{VARIANCES[v][1]}</small></span>} value={settings.variance} onPick={(variance) => onChange({ variance })}
+        />
+        <Pick
+          label="Shape and size" said={[settings.shape, settings.size, inSeconds(settings.seconds)].filter(Boolean).join(', ')}
+          shown={<span><b>{settings.shape}</b><small>{settings.size}{video && `, ${settings.seconds}s`}</small></span>}
+        >
+          {() => (
+            <div className="format">
+              <Row label="Shape" options={model?.shapes ?? SHAPES} value={settings.shape} onPick={(shape) => onChange({ shape })} />
+              <Row label="Size" options={model?.sizes ?? SIZES} value={settings.size} onPick={(size) => onChange({ size })} />
+              {video && <Row label="Length" options={model?.lengths ?? [5]} name={inSeconds} value={settings.seconds} onPick={(seconds) => onChange({ seconds })} />}
+            </div>
+          )}
+        </Pick>
         <button type="button" className="accent" disabled={!recipe || busy} onClick={model?.connected ? onGenerate : onConnect}>
           {recipe ? <>Generate<i>{boxes}</i></> : boxes ? 'Add a prompt or image' : 'Add something first'}
         </button>
@@ -61,24 +76,38 @@ export function GenerateBar({ make, settings, models, usage, recipe, boxes, busy
   );
 }
 
-function Pick({ label, shown, wide, options, name = String, value, onPick, children }) {
+function Pick({ label, shown, said = typeof shown === 'string' ? shown : '', wide, options, name = String, value, onPick, children }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
   const done = () => setOpen(false);
   return (
     <div className="pick" ref={box}>
-      <button type="button" aria-label={typeof shown === 'string' ? `${label}: ${shown}` : label} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {shown}<Icon name="down" size={14} weight={2.2} />
+      <button type="button" aria-label={said ? `${label}: ${said}` : label} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {shown}<Icon name="down" size={12} weight={2.4} />
       </button>
       <Presence when={open}>
         <div className={`menu ${wide ? 'wide' : ''}`} role="group" aria-label={label}>
           {children ? children(done) : options.map((o) => (
             <button key={o} type="button" aria-pressed={o === value} onClick={() => { onPick(o); done(); }}>
-              {label === 'Shape' && <em style={{ aspectRatio: o.replace(':', ' / ') }} />}{name(o)}
+              {name(o)}
             </button>
           ))}
         </div>
       </Presence>
+    </div>
+  );
+}
+
+/** One line of choices in the menu for shape and size. The menu stays open, as more than one may change. */
+function Row({ label, options, name = String, value, onPick }) {
+  return (
+    <div role="group" aria-label={label}>
+      <small>{label}</small>
+      {options.map((o) => (
+        <button key={o} type="button" aria-pressed={o === value} onClick={() => onPick(o)}>
+          {label === 'Shape' && <em style={{ aspectRatio: o.replace(':', ' / ') }} />}{name(o)}
+        </button>
+      ))}
     </div>
   );
 }

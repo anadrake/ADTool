@@ -294,9 +294,9 @@ export function restore(now, before) {
 }
 
 /** Puts the canvas back as it was when a run was made. */
-export const bringBack = (p, { boxes, model, shape, size, images, kind = 'image', seconds }) => {
+export const bringBack = (p, { boxes, model, shape, size, images, kind = 'image', seconds, variance = 'medium' }) => {
   const slot = kind === 'video' ? 'video' : 'settings';
-  return { ...p, boxes, make: kind, [slot]: { ...p[slot], model, shape, size, count: images.length, ...(seconds && { seconds }) } };
+  return { ...p, boxes, make: kind, [slot]: { ...p[slot], model, shape, size, variance, count: images.length, ...(seconds && { seconds }) } };
 };
 
 const NOTHING = {};

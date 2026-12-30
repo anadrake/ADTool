@@ -220,6 +220,7 @@ export function Thumb() {
   const thumb = useRef(null);
   const place = (slide) => {
     const el = thumb.current;
+    if (!el) return; // its group just went away
     const on = el.parentElement.querySelector('[aria-pressed=true]');
     el.hidden = !on;
     if (!on) return;

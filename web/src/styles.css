@@ -475,19 +475,27 @@ section.canvas > header .round { width: 38px; height: 38px; }
 /* Generate */
 .generate { position: absolute; bottom: 20px; left: 50%; z-index: 6; translate: -50%; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); }
 .controls { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 8px; border-radius: 16px; background: var(--bar); box-shadow: var(--shadow); }
-.controls .accent { height: 44px; margin-left: 8px; padding: 0 9px 0 22px; white-space: nowrap; }
+.controls .accent { height: 44px; margin-left: 6px; padding: 0 9px 0 18px; white-space: nowrap; }
 .controls .accent:disabled { padding: 0 20px; }
 .note { padding: 8px 16px; border-radius: 14px; background: var(--panel); backdrop-filter: var(--glass); box-shadow: var(--shadow); font-size: 15px; }
 .pick { position: relative; }
-.pick > button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 12px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
+.pick > button { display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 7px 0 11px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
 .pick > button span { display: grid; line-height: 1.15; text-align: left; }
 .pick > button small { color: var(--quiet); font-size: 13px; font-weight: inherit; }
-.roomy { font-style: normal; }
 .pick > button small.close { color: var(--close); }
 .pick .menu { bottom: 58px; left: 0; min-width: 130px; }
 .pick .menu.wide { left: -8px; width: 344px; padding: 10px; }
 .pick .menu > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
 .pick .menu [aria-pressed=true]:not(.choice button) { background: var(--ct); }
+.pick .menu > button:has(small) { height: 54px; }
+.pick .menu > button span { display: grid; gap: 1px; text-align: left; }
+.pick .menu > button small { font-size: 14px; font-weight: 400; }
+.pick .menu:has(.format) { right: 0; left: auto; width: min(304px, 100cqw - 40px); transform-origin: calc(100% - 40px) 100%; }
+.format { display: grid; gap: 12px; padding: 4px; }
+.format > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.format small { flex: 0 0 100%; font-size: 13px; }
+.format button { flex: 1 0 auto; display: grid; justify-items: center; align-content: center; gap: 7px; min-width: 46px; height: 38px; padding: 0 4px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+.format button:has(em) { height: 58px; }
 .pick em { height: 16px; border-radius: 3px; background: var(--quiet); }
 .choice { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-radius: 12px; }
 .choice.chosen { background: var(--ct); }
@@ -508,9 +516,9 @@ section.canvas { container: canvas / inline-size; }
   .controls > .pick:first-child > button { max-width: 100%; }
   .controls .accent { order: 1; flex: 1 0 100%; justify-content: center; margin: 0; }
   .pick .menu:not(.wide) { right: 0; left: auto; }
-  .controls > .pick:first-child { min-width: 118px; }
-  .roomy { display: none; }
-  .pick > button { gap: 6px; padding: 0 8px 0 10px; font-size: 15px; }
+  .controls > .pick:first-child { min-width: 96px; }
+  .controls { column-gap: 0; }
+  .pick > button { gap: 5px; padding: 0 7px 0 9px; font-size: 15px; }
   .pick > button b { overflow: hidden; text-overflow: ellipsis; }
   .pick > button span { min-width: 0; }
   .pick .menu.wide { left: 0; width: min(344px, 100cqw - 44px); }
@@ -520,7 +528,8 @@ section.canvas { container: canvas / inline-size; }
   .pick > button { gap: 4px; padding: 0 6px 0 8px; }
   .pick > button svg { width: 12px; }
 }
-@container canvas (max-width: 340px) { .pick > button svg { display: none; } }
+@container canvas (max-width: 400px) { .pick:not(:first-child) > button svg { display: none; } }
+@container canvas (max-width: 340px) { .pick > button svg { display: none; } .controls > .pick:first-child { min-width: 78px; } }
 @container searches (max-width: 520px) { .left span, .tools > small:not(.left) { display: none; } }
 
 /* Output */
