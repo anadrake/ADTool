@@ -54,6 +54,10 @@ Projects save themselves to `data/`, which git ignores along with `.env`.
 
 Start screen (a prompt with your own images, a search in words or by an image you drop on it, or an empty canvas), searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds museum works in the same style: Google writes search words for the image, on your Nano Banana key, and this computer sorts what the museums return by look. The first use downloads about 120 MB into `data/models`.
 
+## Pinterest in the Library
+
+The Library has a Pinterest tab in the version that runs on your own computer. Connect your account there to see all your boards and pins, and click or drag pins onto the canvas. You need a Pinterest business account and your own Pinterest app from developers.pinterest.com, with `http://localhost:4318/` as its redirect link. The app ID, secret key and sign-in stay on your computer in `data/pinterest.json`, and are not in backups. Boards and pins are asked for each time and not kept, except the pins you put on a canvas.
+
 **More Like These** on a group finds images like all of its images together, and what you add joins that group.
 
 **Library** keeps groups of images, prompts, palettes, sketches and results you saved with the bookmark, so you can drag them into any project. **Color** adds a palette of up to 8 colors, picked by hand, typed as codes or taken from the Library. The image model is told to use only those colors. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.

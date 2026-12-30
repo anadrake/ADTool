@@ -23,7 +23,7 @@ test('the library keeps things newest first, and an undone removal takes its old
 test('something saved is known by what it holds, not by where it lies', () => {
   const p = addPrompt(newProject(''), ' A lily ');
   assert.equal(keyOf(p.boxes[0]), keyOf({ name: 'Prompt', text: 'A lily' }));
-  assert.deepEqual([{ text: 'x' }, { ink: '' }, { images: [image('a')] }, { images: [image('a'), image('b')] }].map(kindOf), ['prompts', 'sketches', 'images', 'searches']);
+  assert.deepEqual([{ text: 'x' }, { ink: '' }, { images: [image('a')] }, { images: [image('a'), image('b')] }].map(kindOf), ['prompts', 'sketches', 'images', 'images']);
 });
 
 test('a saved group comes back whole, and its images are never on the canvas twice', () => {

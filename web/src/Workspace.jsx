@@ -9,7 +9,7 @@ import { Presence, useMoving } from './motion.jsx';
 import { BLANK, fillPanel, isAlone, MAKING, START, togglePanel } from './panels.js';
 import { Border, PanelButton } from './Panels.jsx';
 import { Preview } from './Preview.jsx';
-import { bringBack, editImage, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isFilm, isGroup, makeOf, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, setMake, setNote, styleKey, toggleImage, UNNAMED } from './project.js';
+import { bringBack, editImage, fillSearch, givesStyle, hasRun, inUse, isEmptySearch, isFilm, isGroup, isOnCanvas, makeOf, mixIn, placeBox, recipeOf, restore, searchLikeGroup, searchOf, setMake, setNote, styleKey, takeOff, toggleImage, UNNAMED } from './project.js';
 import { SearchPanel } from './SearchPanel.jsx';
 import { markImage, sketchToImage } from './Sketch.jsx';
 import { alreadyShown } from './ui.jsx';
@@ -293,6 +293,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     change((p) => searchLikeGroup(p, group));
     if (!open.search) panels.toggle('search');
   };
+  // A pin works like a search image: one click puts it on the canvas, another takes it off.
+  const pins = {
+    has: (id) => isOnCanvas(project, id),
+    toggle: (pin) => (isOnCanvas(project, pin.id) ? change((p) => takeOff(p, pin.id)) : place({ images: [pin] })),
+  };
   const place = (kept) => {
     change((p) => placeBox(p, kept));
     if (!open.canvas) panels.toggle('canvas');
@@ -307,7 +312,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
     >
       <SearchPanel
         project={project} left={left} spare={!(left > 0) && models.some((m) => m.id === 'serper' && m.connected)} credits={credits} status={status[search.id] ?? {}} scale={scale} canUndo={past.length > 0} panels={panels} box={box}
-        shelf={shelf && <Library current={project.id} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={closeLibrary} />}
+        shelf={shelf && <Library current={project.id} pins={pins} onPlace={place} onOpenProject={onOpenProject} onHome={onHome} onClose={closeLibrary} />}
         change={change} update={update} onRun={run} onUndo={undo}
         onScale={(value) => { setScale(value); localStorage.setItem(SCALE, value); }}
         locked={lockedSources(models, search)} onConnect={onConnect}

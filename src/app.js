@@ -29,9 +29,10 @@ const costsOf = (m) => m.estimate && Object.fromEntries((m.sizes ?? SIZES).map((
  * @param {string} options.folder    where projects, pictures and results are kept
  * @param {string} options.envFile   where keys are kept
  * @param {Function|null} options.look  turns a picture into numbers to compare. Without it, More Like This isn't sorted by look
+ * @param {object} [options.pinterest]  your Pinterest boards, from pinterest.js. A browser alone can't reach them
  * @param {string[]} [options.leaveOut]  ids of services that can't be used here
  */
-export function openApp({ folder, envFile, look, leaveOut = [], env = process.env }) {
+export function openApp({ folder, envFile, look, pinterest = null, leaveOut = [], env = process.env }) {
   const store = openStore(folder);
   const library = openLibrary(folder);
   const models = new Map([google, openai, ...openrouter, omni, ...openrouterVideo].map((m) => [m.id, m]));
@@ -92,6 +93,15 @@ export function openApp({ folder, envFile, look, leaveOut = [], env = process.en
     if (area === 'library') {
       if (method === 'DELETE') return library.remove(id);
       return sending ? library.add(await json()) : library.list();
+    }
+    if (area === 'pinterest') {
+      if (!pinterest) {
+        if (method === 'GET' && !id) return { on: false, boards: [] };
+        throw new SearchError('Pinterest needs AD Tool on your own computer', 404);
+      }
+      if (method === 'DELETE') return id === 'account' ? pinterest.disconnect() : pinterest.unlink(id);
+      if (sending) return id === 'connect' ? pinterest.connect(await json()) : pinterest.link((await json()).url);
+      return id ? pinterest.open(id, query.get('after')) : pinterest.list();
     }
     if (area === 'runs' && id) {
       if (method === 'GET') return { runs: await runs.list(id), usage: await runs.getUsage() };

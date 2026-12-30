@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, screen, session, shell } from 'electron';
 import { openApp } from '../src/app.js';
+import { openPinterest } from '../src/pinterest.js';
 import { addSamples } from '../src/samples.js';
+import { hasWebSearch } from '../src/search/index.js';
 import { openLook } from '../src/similar/look.js';
 import { openSite, readAll } from '../src/site.js';
 
@@ -36,7 +38,7 @@ else {
 
 async function start() {
   if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
-  tool = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA) });
+  tool = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
   await addSamples(DATA, tool).catch((err) => console.error('The sample projects could not be added:', err.message));
 
   const respond = openSite(tool, { desktop: true });

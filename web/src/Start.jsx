@@ -33,7 +33,8 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const [shelf, setShelf] = useState(''); // the Library's open tab, or '' for the projects
   const [opened, setOpened] = useState(false); // from here on there is room to scroll all the way
   const [swapped, setSwapped] = useState(false); // one took the other's place, so it comes in with a move
-  const saved = useContext(LibraryContext).items.length > 0;
+  const { items, pinterest } = useContext(LibraryContext);
+  const saved = items.length > 0 || pinterest.on;
   const [byImage, setByImage] = useState(null); // { file }, while searching by image
   const [choosing, setChoosing] = useState(false);
   const canvas = useRef(null);

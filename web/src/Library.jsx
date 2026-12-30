@@ -2,18 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import * as api from './api.js';
 import { Presence, Thumb, useGlide } from './motion.jsx';
 import { Picker, Strips, Swatches } from './Palette.jsx';
-import { isSketch, keyOf, kindOf, nameOfBox } from './project.js';
+import { isGroup, isSketch, keyOf, kindOf, nameOfBox } from './project.js';
+import { Boards, Pinterest, usePinterest } from './Pinterest.jsx';
 import { Ink, SketchPad, StepButtons, useSteps } from './Sketch.jsx';
 import { MEDIA } from './video.js';
 import { carry, carryBox, hide, Icon, Picture, RemoveButton, useDismiss, when } from './ui.jsx';
 
 const KINDS = [
   { id: 'projects', label: 'Projects', first: 3, empty: 'Your projects show up here.' },
-  { id: 'searches', label: 'Searches', first: 3, empty: 'Save a group of images with the bookmark in its corner on the canvas.' },
+  { id: 'pinterest', label: 'Pinterest', first: 3 },
   { id: 'prompts', label: 'Prompts', first: 2, empty: 'Save a prompt with the bookmark in its corner on the canvas.' },
   { id: 'palettes', label: 'Palettes', first: 3, empty: 'Save a color palette with the bookmark in its corner on the canvas.' },
   { id: 'sketches', label: 'Sketches', first: 3, empty: 'Save a sketch with the bookmark in its corner on the canvas.' },
-  { id: 'images', label: 'Images', first: 4, empty: 'Add your own images, or save one with its bookmark.' },
+  { id: 'images', label: 'Images', first: 4, empty: 'Add your own images, or save an image or a group with its bookmark on the canvas.' },
 ];
 
 export const LibraryContext = createContext(null);
@@ -21,6 +22,7 @@ export const LibraryContext = createContext(null);
 /** What is saved for any project. It is read once, and kept up to date here. */
 export function useLibrary() {
   const [items, setItems] = useState([]);
+  const pinterest = usePinterest();
   const [problem, setProblem] = useState('');
   useEffect(() => {
     api.listLibrary().then(setItems, () => {});
@@ -43,7 +45,7 @@ export function useLibrary() {
   }), [attempt]);
   const find = (box) => items.find((i) => keyOf(i.box) === keyOf(box));
   const toggle = (box) => (find(box) ? remove(find(box)) : add(box));
-  return { items, problem, add, remove, find, toggle };
+  return { items, pinterest, problem, add, remove, find, toggle };
 }
 
 /** Lit once something is in the Library. Another click takes it out again. */
@@ -59,7 +61,7 @@ export function SaveButton({ box, className = '', size = 16 }) {
 }
 
 /** The Library, in place of the search. A click or a drag puts something on the canvas, and a project opens. */
-export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...rest }) {
+export function Library({ current, pins, onPlace, onOpenProject, onHome, onClose, ...rest }) {
   const library = useContext(LibraryContext);
   const [tab, setTab] = useState('all');
   const [making, setMaking] = useState('');
@@ -92,7 +94,7 @@ export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...r
       </header>
       <input ref={files} type="file" hidden accept={MEDIA} multiple onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} />
       {(problem || library.problem) && <p className="problem" role="alert">{problem || library.problem}</p>}
-      <Shelves tab={tab} onTab={setTab} current={current} onPick={onPlace} onOpenProject={(id) => (id === current ? onClose() : onOpenProject(id))} />
+      <Shelves tab={tab} onTab={setTab} pins={pins} current={current} onPick={onPlace} onOpenProject={(id) => (id === current ? onClose() : onOpenProject(id))} />
     </section>
   );
 }
@@ -100,7 +102,7 @@ export function Library({ current, onPlace, onOpenProject, onHome, onClose, ...r
 function AddButton({ tab, start }) {
   const [open, setOpen] = useState(false);
   const box = useDismiss(open, () => setOpen(false));
-  if (tab === 'searches') return null;
+  if (tab === 'pinterest') return null;
   const names = { projects: 'New Project', prompts: 'New Prompt', palettes: 'New Palette', sketches: 'New Sketch', images: 'Add Images' };
   return (
     <div className="add-to" ref={box}>
@@ -145,12 +147,21 @@ function Make({ kind, onSave, onBack, onClose, ...rest }) {
   );
 }
 
-/** The tabs and what is on them. `without` leaves out a kind that is shown elsewhere on the screen. */
-export function Shelves({ tab, onTab, current, without, onPick, onOpenProject }) {
+/**
+ * The tabs and what is on them. `without` leaves out a kind that is shown elsewhere on the screen.
+ * `pins` tells which pins are on the canvas, and puts one there or takes it off. Without it, a pin is picked like anything else.
+ */
+export function Shelves({ tab, onTab, current, pins, without, onPick, onOpenProject }) {
   const library = useContext(LibraryContext);
   const [projects, setProjects] = useState(null); // null while they load
   const [gone, setGone] = useState(null);
-  const kinds = KINDS.filter((k) => k.id !== without);
+  const [board, setBoard] = useState(null); // the Pinterest board that is open
+  const { pinterest } = library;
+  const kinds = KINDS.filter((k) => k.id !== without && (k.id !== 'pinterest' || pinterest.on));
+  const go = (id, next = null) => {
+    setBoard(next);
+    onTab(id);
+  };
   useEffect(() => {
     if (without !== 'projects') api.listProjects().then(setProjects, () => setProjects([]));
   }, [without]);
@@ -158,7 +169,7 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
     library.remove(item);
     setGone(item);
   };
-  const inKind = (kind) => (kind === 'projects' ? projects ?? [] : library.items.filter((i) => kindOf(i.box) === kind));
+  const inKind = (kind) => (kind === 'projects' ? projects ?? [] : kind === 'pinterest' ? pinterest.boards : library.items.filter((i) => kindOf(i.box) === kind));
   // All shows only what has something in it. What a tab is for is said on the tab itself.
   const shown = kinds.filter((k) => (tab === 'all' ? inKind(k.id).length : tab === k.id));
   const loading = without !== 'projects' && !projects;
@@ -167,11 +178,12 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
     <>
       <div className="tabs" role="group" aria-label="Show">
         <Thumb />
-        {[{ id: 'all', label: 'All' }, ...kinds].map((k) => <button key={k.id} type="button" aria-pressed={tab === k.id} onClick={() => onTab(k.id)}>{k.label}</button>)}
+        {[{ id: 'all', label: 'All' }, ...kinds].map((k) => <button key={k.id} type="button" aria-pressed={tab === k.id} onClick={() => go(k.id)}>{k.label}</button>)}
       </div>
       <div className="shelves">
         {!shown.length && !loading && <p className="nothing">Nothing saved yet. Save anything on the canvas with the bookmark in its corner.</p>}
-        {shown.map((kind) => {
+        {tab === 'pinterest' && <Pinterest board={board} onBoard={setBoard} pins={pins} onPick={onPick} />}
+        {shown.filter((k) => k.id !== 'pinterest' || tab === 'all').map((kind) => {
           const all = inKind(kind.id);
           const some = tab === 'all' ? all.slice(0, kind.first) : all;
           return (
@@ -179,15 +191,15 @@ export function Shelves({ tab, onTab, current, without, onPick, onOpenProject })
               {tab === 'all' && (
                 <header>
                   <h3>{kind.label}</h3>
-                  {all.length > some.length && <button type="button" onClick={() => onTab(kind.id)}>View All</button>}
+                  {all.length > some.length && <button type="button" onClick={() => go(kind.id)}>View All</button>}
                 </header>
               )}
               {!all.length && !(kind.id === 'projects' && loading) && <p className="nothing">{kind.empty}</p>}
-              <Shelf kind={kind.id}>
+              {kind.id === 'pinterest' ? <Boards boards={some} onOpen={(b) => go('pinterest', b)} /> : <Shelf kind={kind.id}>
                 {some.map((x) => (kind.id === 'projects'
                   ? <ProjectCard key={x.id} project={x} here={x.id === current} onOpen={() => onOpenProject(x.id)} />
                   : <Item key={x.id} id={x.id} box={x.box} onPick={() => onPick(x.box)} onRemove={() => remove(x)} />))}
-              </Shelf>
+              </Shelf>}
             </section>
           );
         })}
@@ -220,15 +232,16 @@ function ProjectCard({ project, here, onOpen }) {
 function Item({ id, box, onPick, onRemove }) {
   const kind = kindOf(box);
   const name = nameOfBox(box);
-  const drag = (e) => (kind === 'images' ? carry(e, box.images[0]) : carryBox(e, box));
+  const group = isGroup(box);
+  const drag = (e) => (kind === 'images' && !group ? carry(e, box.images[0]) : carryBox(e, box));
   return (
-    <li data-key={id} draggable onDragStart={drag}>
+    <li data-key={id} className={group ? 'group' : undefined} draggable onDragStart={drag}>
       <button type="button" title={name} aria-label={`Use ${name}`} onClick={onPick}>
-        {kind === 'searches' && <><span className="row">{box.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span><b>{name}</b></>}
+        {group && <><span className="row">{box.images.slice(0, 3).map((i) => <Picture key={i.id} image={i} />)}</span><b>{name}</b></>}
         {kind === 'palettes' && <><Swatches colors={box.colors} /><b>{name}</b></>}
         {kind === 'prompts' && <p>{box.text}</p>}
         {isSketch(box) && <span className="paper">{box.picture && <img src={box.picture.thumbUrl} alt="" draggable={false} />}<Ink ink={box.ink} /></span>}
-        {kind === 'images' && <Picture image={box.images[0]} />}
+        {kind === 'images' && !group && <Picture image={box.images[0]} />}
       </button>
       <RemoveButton label={`Remove ${name} from the Library`} size={11} onClick={onRemove} />
     </li>

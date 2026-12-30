@@ -3,15 +3,17 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { openApp } from './app.js';
+import { openPinterest } from './pinterest.js';
 import { addSamples } from './samples.js';
 import { openLook } from './similar/look.js';
+import { hasWebSearch } from './search/index.js';
 import { openSite, readAll } from './site.js';
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const ENV_FILE = fileURLToPath(new URL('../.env', import.meta.url));
 const DATA = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url));
-const app = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA) });
+const app = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
 const respond = openSite(app);
 
 const server = createServer(async (req, res) => {

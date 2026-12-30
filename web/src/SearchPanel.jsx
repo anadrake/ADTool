@@ -232,7 +232,7 @@ export function intoColumns(images, count) {
 }
 
 /** Wide searches start with larger images, as in the design. 0 until the width is known, so that no image is ever put in the wrong place first. */
-function useColumns(ref, scale) {
+export function useColumns(ref, scale) {
   const [count, setCount] = useState(0);
   useLayoutEffect(() => {
     const fit = () => {

@@ -16,6 +16,14 @@ export const bringBackup = (file) => ask(BACKUP, { method: 'POST', body: file })
 export const listLibrary = () => ask('/api/library');
 export const saveToLibrary = (item) => ask('/api/library', json('POST', item));
 export const removeFromLibrary = (id) => ask(`/api/library/${id}`, { method: 'DELETE' });
+/** Your Pinterest boards, and how they are linked. */
+export const listPinterest = () => ask('/api/pinterest');
+export const openBoard = (id, after) => ask(`/api/pinterest/${id}${after ? `?${new URLSearchParams({ after })}` : ''}`);
+export const linkBoard = (url) => ask('/api/pinterest/link', json('POST', { url }));
+export const unlinkBoard = (id) => ask(`/api/pinterest/${id}`, { method: 'DELETE' });
+/** Gives the page at Pinterest where the account is connected. */
+export const connectPinterest = (app) => ask('/api/pinterest/connect', json('POST', app));
+export const disconnectPinterest = () => unlinkBoard('account');
 export const searchesLeft = () => ask('/api/searches-left');
 /** Every service that needs a key: the image models, and the search services. */
 export const listModels = () => ask('/api/models');

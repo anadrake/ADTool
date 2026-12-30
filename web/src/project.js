@@ -184,6 +184,12 @@ export function putImage(p, image, { to, at, use } = {}) {
   return fromSearch ? editSearch(next, searchOf(p).id, { into: id }) : next;
 }
 
+/** Takes an image off the canvas, wherever it is. */
+export function takeOff(p, imageId) {
+  const box = boxWith(p, imageId);
+  return box ? removeImage(p, box.id, imageId) : p;
+}
+
 /** A click on a search image: adds it to the group that this search is filling, or takes it off the canvas. */
 export function toggleImage(p, image) {
   const box = boxWith(p, image.id);
@@ -259,7 +265,7 @@ export function placeBox(p, box, at) {
 }
 
 /** Where a box goes in the Library. */
-export const kindOf = (box) => (isPalette(box) ? 'palettes' : isSketch(box) ? 'sketches' : !box.images ? 'prompts' : isGroup(box) ? 'searches' : 'images');
+export const kindOf = (box) => (isPalette(box) ? 'palettes' : isSketch(box) ? 'sketches' : !box.images ? 'prompts' : 'images');
 /** The same for two boxes that hold the same things. */
 export const keyOf = (box) => `${kindOf(box)} ${isPalette(box) ? box.colors.join(' ') : isSketch(box) ? `${box.ink} ${box.picture?.id ?? ''}` : box.images ? styleKey(box) : box.text.trim()}`;
 export const nameOfBox = (box) => (box.images && !isGroup(box) ? box.images[0].title || 'Added Image' : kindOf(box) === 'prompts' ? box.text : box.name);
