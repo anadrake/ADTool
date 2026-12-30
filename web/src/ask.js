@@ -10,6 +10,7 @@ export async function ask(url, options) {
 export const saveBackup = undefined;
 /** Comparing pictures needs a download the first time. */
 export const LIKE_WAIT = 'Looking for images like yours. The first time takes a minute or two…';
+export const UPSCALE_WAIT = 'Upscaling your image…';
 export const KEPT = 'Keys are saved only on this computer.';
 
 // These places let a page show their videos but not read them, so the server passes them on.

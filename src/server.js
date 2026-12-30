@@ -8,12 +8,13 @@ import { addSamples } from './samples.js';
 import { openLook } from './similar/look.js';
 import { hasWebSearch } from './search/index.js';
 import { openSite, readAll } from './site.js';
+import { openUpscaler } from './upscale/index.js';
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const ENV_FILE = fileURLToPath(new URL('../.env', import.meta.url));
 const DATA = process.env.DATA_DIR || fileURLToPath(new URL('../data', import.meta.url));
-const app = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
+const app = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), upscaler: openUpscaler(), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
 const respond = openSite(app);
 
 const server = createServer(async (req, res) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutosave } from './App.jsx';
-import { describeStyle, findLike, listRuns, lockedSources, savePoster, searchesLeft, searchSources, SOURCES, startRun } from './api.js';
+import { describeStyle, findLike, listRuns, lockedSources, savePoster, searchesLeft, searchSources, SOURCES, startRun, startUpscale } from './api.js';
 import { Canvas } from './Canvas.jsx';
 import { DEFAULT_SETTINGS, DEFAULT_VIDEO, GenerateBar } from './Generate.jsx';
 import { Library } from './Library.jsx';
@@ -181,10 +181,12 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   const recipe = recipeOf(project, model?.maxReferences ?? 14, { make, videos: model?.videosFor?.[model.lengths.indexOf(settings.seconds)] ?? 0 });
 
   // Returns a message when it could not start.
-  async function begin(request) {
+  const begin = (request) => launch(() => startRun(project.id, { model: settings.model, shape: settings.shape, size: settings.size, seconds: settings.seconds, ...request }));
+  const upscale = (id) => launch(() => startUpscale(project.id, id));
+  async function launch(start) {
     setStarting(true);
     try {
-      const started = await startRun(project.id, { model: settings.model, shape: settings.shape, size: settings.size, seconds: settings.seconds, ...request });
+      const started = await start();
       setRuns((all) => [started, ...all]);
       setChosen(started.images[0].id);
       return null;
@@ -222,11 +224,11 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
   async function edit(from, image, words, ink, media) {
     const what = from.kind === 'video' ? 'video' : 'image';
     try {
-      const marked = ink ? [await markImage(image.url, ink)] : [];
+      const marked = ink ? [await markImage(image.thumb ?? image.url, ink)] : [];
       const added = await Promise.all(media.map((m) => asReference({ ...m, moving: false })));
       const which = marked.length || (added.length && what === 'image') ? 'the first image' : `the attached ${what}`;
       return await begin({
-        model: settingsFor(what).model, count: 1, shape: from.shape, size: from.size, seconds: from.seconds, parent: image.id, note: words || 'Your drawing',
+        model: settingsFor(what).model, count: 1, shape: from.shape, size: from.upscaledFrom ?? from.size, seconds: from.seconds, parent: image.id, note: words || 'Your drawing',
         references: [asInput(from, image), ...marked, ...added],
         prompt: [
           `Edit ${which}: ${words || 'make the change that the marks show'}`,
@@ -332,7 +334,7 @@ export function Workspace({ initial, models, usage, onUsage, onConnect, onTab, o
       </div>
       {made && (
         <Output
-          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onNote={(id, note) => update((p) => setNote(p, id, note))} onEdit={edit} onAgain={again} onBack={goBack}
+          project={project} runs={runs} chosen={chosen} mode={!open.output ? 'shut' : isAlone(open, 'output') ? 'full' : 'open'} busy={starting} panels={panels} onChoose={setChosen} onNote={(id, note) => update((p) => setNote(p, id, note))} onEdit={edit} onAgain={again} onUpscale={upscale} onBack={goBack}
           onOpen={() => panels.toggle('output')} onPreview={(images, index, e) => setPreview({ images, index, byMouse: e.detail > 0 })}
         />
       )}

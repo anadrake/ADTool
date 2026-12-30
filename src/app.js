@@ -29,15 +29,16 @@ const costsOf = (m) => m.estimate && Object.fromEntries((m.sizes ?? SIZES).map((
  * @param {string} options.folder    where projects, pictures and results are kept
  * @param {string} options.envFile   where keys are kept
  * @param {Function|null} options.look  turns a picture into numbers to compare. Without it, More Like This isn't sorted by look
+ * @param {Function} options.upscaler  makes a picture larger and sharper
  * @param {object} [options.pinterest]  your Pinterest boards, from pinterest.js. A browser alone can't reach them
  * @param {string[]} [options.leaveOut]  ids of services that can't be used here
  */
-export function openApp({ folder, envFile, look, pinterest = null, leaveOut = [], env = process.env }) {
+export function openApp({ folder, envFile, look, upscaler, pinterest = null, leaveOut = [], env = process.env }) {
   const store = openStore(folder);
   const library = openLibrary(folder);
   const models = new Map([google, openai, ...openrouter, omni, ...openrouterVideo].map((m) => [m.id, m]));
   const connectable = new Map([...models.values(), ...services.filter((s) => (!s.web || hasWebSearch(env)) && !leaveOut.includes(s.id))].map((s) => [s.id, s]));
-  const runs = openRuns(folder, store, models, { env });
+  const runs = openRuns(folder, store, models, { env, upscaler });
   const backup = openBackup(folder, { store, runs, library });
   const similar = openSimilar({ look, store, charge: runs.charge, env });
 
@@ -55,7 +56,7 @@ export function openApp({ folder, envFile, look, pinterest = null, leaveOut = []
   /** What the start screen shows of a project: how many images it has made, and the newest. */
   async function withResults(project) {
     const made = (await runs.list(project.id).catch(() => [])).flatMap((r) => r.images).filter((i) => i.status === 'done');
-    return { ...project, made: made.length, results: made.map((i) => i.poster ?? i.url).filter((url) => !/\.(mp4|webm)$/.test(url)).slice(0, 3) };
+    return { ...project, made: made.length, results: made.map((i) => i.poster ?? i.thumb ?? i.url).filter((url) => !/\.(mp4|webm)$/.test(url)).slice(0, 3) };
   }
 
   /**
@@ -110,7 +111,8 @@ export function openApp({ folder, envFile, look, pinterest = null, leaveOut = []
         return runs.setPoster(id, image, poster);
       }
       await store.load(id);
-      return runs.start(id, await json());
+      const request = await json();
+      return request.upscale ? runs.upscale(id, request.upscale) : runs.start(id, request);
     }
     if (area === 'usage') return sending ? runs.setCredit(id, await json()) : runs.getUsage();
     if (area === 'more-like' && sending) {

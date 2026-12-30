@@ -47,7 +47,20 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const over = useFilesOver();
   const [bar, leaving] = useSlide(WAYS.findIndex((w) => w.id === way));
 
-  useEffect(() => moveBackground(canvas.current, look), [look]);
+  const [fresh, setFresh] = useState(0); // counts up for a new canvas, after the computer took the graphics away
+  const tries = useRef(0);
+  useEffect(() => {
+    let again;
+    const retry = () => { again = setTimeout(() => setFresh((n) => n + 1), Math.min(30_000, 400 * 2 ** tries.current++)); };
+    const stop = moveBackground(canvas.current, look, retry);
+    if (!stop && tries.current && tries.current < 12) retry();
+    const calm = stop && setTimeout(() => { tries.current = 0; }, 60_000);
+    return () => {
+      clearTimeout(again);
+      clearTimeout(calm);
+      stop?.();
+    };
+  }, [look, fresh]);
   useEffect(() => {
     listProjects().then(setProjects, (err) => setProblem(err.message));
   }, []);
@@ -130,7 +143,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
 
   return (
     <div className={`start ${first ? 'first' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
-      <canvas key={look} ref={canvas} aria-hidden="true" width="1440" height="900" />
+      <canvas key={`${look} ${fresh}`} ref={canvas} aria-hidden="true" width="1440" height="900" />
       <main>
         <h1>I want to make <MakePicker make={make} onMake={setMake} open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>

@@ -258,7 +258,7 @@ function paintAll(now) {
 export function showLines(canvas, state, onOver) {
   if (engine === undefined) {
     engine = start();
-    engine?.cv.addEventListener('webglcontextlost', () => { [...frames].forEach(finish); engine = null; });
+    engine?.cv.addEventListener('webglcontextlost', () => { [...frames].forEach(finish); engine = undefined; });
   }
   if (!engine) return null;
   const f = { canvas, state, onOver };

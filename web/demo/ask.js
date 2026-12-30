@@ -5,6 +5,7 @@ import { openApp } from '../../src/app.js';
 import { SearchError } from '../../src/search/index.js';
 import library from './library.json';
 import { makeSamples } from './samples.js';
+import { upscale } from './upscale.js';
 
 const FOLDER = '/data';
 const ENV_FILE = '/.env';
@@ -12,6 +13,8 @@ const HERE = location.origin + import.meta.env.BASE_URL;
 const TABS = 'adtool-tabs';
 
 export const LIKE_WAIT = 'Looking for images like yours…';
+/** A page can only use part of the computer, so it is slower than the app on your own computer. */
+export const UPSCALE_WAIT = 'Upscaling your image… This can take a minute';
 export const KEPT = 'Keys are saved only in this browser, and go only to the service they belong to. Your projects stay in this browser too, so save a backup now and then.';
 
 let making = 0; // Runs that are still going. They stop when the page closes.
@@ -26,7 +29,7 @@ async function start() {
   const keys = await readFile(ENV_FILE, 'utf8').catch(() => '');
   for (const line of keys.split('\n').filter(Boolean)) env[line.slice(0, line.indexOf('='))] = line.slice(line.indexOf('=') + 1);
   // The Smithsonian doesn't take keys from a page. Comparing pictures by look would mean a 120 MB download first.
-  const app = openApp({ folder: FOLDER, envFile: ENV_FILE, look: null, leaveOut: ['smithsonian'], env });
+  const app = openApp({ folder: FOLDER, envFile: ENV_FILE, look: null, upscaler: upscale, leaveOut: ['smithsonian'], env });
   await addSamples(app).catch((err) => console.error(err));
   return app;
 }

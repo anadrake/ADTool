@@ -22,10 +22,13 @@ void main(){
  vec2 D=vec2(cos(ang),sin(ang));
  o=vec4(p,noi(q,vec2(10,7),4).r,noi(q,vec2(8,6),5).r,dot(P/F-.5,D)/(abs(D.x)+abs(D.y))+.5+wob*(noi(P,vec2(6,5),6).r-.5));}`;
 export const LAY=[['ax','ay'],['bx','by'],['c'],['d'],['e'],['f'],['w']];
-// The moving background. Returns a function that stops it. The plain colors underneath show if this can't run.
-export function moveBackground(cv, look) {
+// Where the movement is, kept so that it goes on from there on a new canvas.
+const at={spin:0,clock:0,phase:0};
+// The moving background. Returns a function that stops it, or null if this can't run; then the plain colors underneath show.
+// The computer can take the graphics away, such as after sleep. `onLost` is called then, and a new canvas is needed.
+export function moveBackground(cv, look, onLost) {
 const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches; // then one still picture, no movement
-const S=LOOKS[look],gl=cv.getContext('webgl2',{antialias:false});if(!gl||!gl.getExtension('EXT_color_buffer_float'))return()=>{};
+const S=LOOKS[look],gl=cv.getContext('webgl2',{antialias:false});if(!gl||gl.isContextLost()||!gl.getExtension('EXT_color_buffer_float'))return null;
 const LINES=`#version 300 es
 precision highp float;precision highp sampler2D;
 uniform sampler2D H,L;uniform float soft,dens,thk,vary,opa,pmin,R;uniform vec3 lc,lc2,g[4];uniform float turn,glow,ease;uniform vec3 rim;out vec4 o;
@@ -61,7 +64,7 @@ const near=t=>{for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.t
     fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,h,0);
     gl.activeTexture(gl.TEXTURE0);tn=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,tn);near(gl.TEXTURE_2D_ARRAY);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RG32F,64,64,7);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());near(gl.TEXTURE_2D);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG32F,1024,1)}
-if(!A||!B)return()=>{};
+if(!A||!B)return null;
 function tables(seed){ // random numbers behind the pattern; seed 0 is the current background
   let a=seed*2654435761+12345>>>0;const R=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   const n=new Float32Array(64*64*7*2),l=new Float32Array(2048);for(let i=0;i<n.length;i++)n[i]=R();
@@ -75,7 +78,7 @@ function tables(seed){ // random numbers behind the pattern; seed 0 is the curre
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const pace=matchMedia('(max-width: 700px)').matches?3:1; // a phone shows only a small part, where the slow movement can't be seen
 const loop=300*18**(-S.speed/100)/pace; // seconds for one loop
-let spin=0,clock=0,phase=0,last=0,slow=0,due=0,seen=true,res=Math.min(2,Math.max(1,Math.ceil(cv.getBoundingClientRect().width/1440*devicePixelRatio*2)/2));
+let {spin,clock,phase}=at,last=0,slow=0,due=0,seen=true,res=Math.min(2,Math.max(1,Math.ceil(cv.getBoundingClientRect().width/1440*devicePixelRatio*2)/2));
 tables(S.seed);
 function draw(){
   const a=phase*2*Math.PI,m=S.morph/50,s=m*Math.sin(a),c=m*(1-Math.cos(a)),k=1/Math.sqrt(1+s*s+c*c),[n0,n1,n2,n]=base;
@@ -87,8 +90,10 @@ function draw(){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);put(B,{soft:8+S.softness,dens,vary,thk:S.thickness/100,opa:S.opacity/100,pmin:T.pmin,R:r});
   gl.uniform1f(B.u('ease'),S.ease||0);gl.uniform3fv(B.u('rim'),rgb(S.rim||S.c4));gl.uniform1f(B.u('turn'),.8+spin);gl.uniform1f(B.u('glow'),clock*Math.PI/14);gl.uniform3fv(B.u('lc'),rgb(S.line));gl.uniform3fv(B.u('lc2'),rgb(S.line2));gl.uniform3fv(B.u('g'),['c1','c2','c3','c4'].flatMap(k=>rgb(S[k])));gl.drawArrays(gl.TRIANGLES,0,3)}
 function tick(now){due=0;if(!seen)return;due=requestAnimationFrame(tick);if(last&&now-last<30)return; // 30 pictures a second is plenty at this speed
-  const dt=last&&!quiet?now-last:0;last=now;clock+=Math.min(dt,200)/1000;spin+=Math.min(dt,200)/1000*2*Math.PI*pace/(S.turn||150);phase=(phase+Math.min(dt,200)/1000/loop)%1;slow=slow*.95+dt*.05;if(slow>50&&res>1){res-=.5;slow=0}draw();cv.style.opacity=1}
+  const dt=last&&!quiet?now-last:0;last=now;clock+=Math.min(dt,200)/1000;spin+=Math.min(dt,200)/1000*2*Math.PI*pace/(S.turn||150);phase=(phase+Math.min(dt,200)/1000/loop)%1;Object.assign(at,{spin,clock,phase});slow=slow*.95+dt*.05;if(slow>50&&res>1){res-=.5;slow=0}draw();cv.style.opacity=1}
 const eye=new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;last=0;if(seen&&!due)due=requestAnimationFrame(tick)});eye.observe(cv);
-const lost=()=>{seen=false;cv.style.opacity=0};cv.addEventListener('webglcontextlost',lost);
-return()=>{seen=false;cancelAnimationFrame(due);eye.disconnect();cv.removeEventListener('webglcontextlost',lost)};
+const lost=()=>{seen=false;cv.style.opacity=0;onLost()};cv.addEventListener('webglcontextlost',lost);
+return()=>{seen=false;cancelAnimationFrame(due);eye.disconnect();cv.removeEventListener('webglcontextlost',lost);
+  // A browser keeps only about 16 of these open and then takes one away, so a canvas that is gone gives its own back.
+  setTimeout(()=>{if(!cv.isConnected)gl.getExtension('WEBGL_lose_context')?.loseContext()})};
 }

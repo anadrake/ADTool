@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { addFiles } from './api.js';
+import { UPSCALE_WAIT } from './ask.js';
 import { Refill } from './Credit.jsx';
 import { SaveButton } from './Library.jsx';
 import { Making } from './Making.jsx';
@@ -16,7 +17,7 @@ import { zip } from './zip.js';
  * Finished images: one large, the rest small beside it.
  * mode: 'open' beside other panels, 'shut' as a strip, or 'full' with the window to itself.
  */
-export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onBack, onNote, onPreview }) {
+export function Output({ project, runs, chosen, mode, busy, panels, onChoose, onOpen, onEdit, onAgain, onUpscale, onBack, onNote, onPreview }) {
   const all = runs.flatMap((run) => run.images.map((image) => ({ run, image })));
   const current = all.find((x) => x.image.id === chosen) ?? all[0];
   const thumb = ({ run, image }) => <Small key={image.id} run={run} image={image} chosen={image === current?.image} onClick={() => onChoose(image.id)} />;
@@ -55,7 +56,7 @@ export function Output({ project, runs, chosen, mode, busy, panels, onChoose, on
             </section>
           ))}
         </div></div>
-        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} onNote={onNote} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onBack={onBack} onPreview={preview} />}</div>
+        <div className="shown" ref={large}>{current && <Large key={current.image.id} {...current} onNote={onNote} project={project} runs={runs} busy={busy} onEdit={onEdit} onAgain={onAgain} onUpscale={onUpscale} onBack={onBack} onPreview={preview} />}</div>
       </aside>
       <aside className="strip-pane" aria-label="Output, folded" inert={!shut}>
         <PanelButton panel="output" open={false} panels={panels} />
@@ -108,13 +109,13 @@ function Small({ run, image, chosen, onClick }) {
   const label = image.status === 'working' ? 'Being made' : image.status === 'failed' ? `Failed: ${image.error}` : run.note || (isVideo(run) ? 'Generated video' : 'Generated image');
   return (
     <button type="button" data-key={image.id} className={`small ${image.status}`} aria-label={label} aria-pressed={chosen} title={image.error} onClick={onClick}>
-      {image.poster ? <Film image={asInput(run, image)}><img src={image.poster} alt="" style={{ aspectRatio: ratio(run) }} /></Film> : image.url && !isVideo(run) ? <img src={image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
+      {image.poster ? <Film image={asInput(run, image)}><img src={image.poster} alt="" style={{ aspectRatio: ratio(run) }} /></Film> : image.url && !isVideo(run) ? <img src={image.thumb ?? image.url} alt="" style={{ aspectRatio: ratio(run) }} /> : <span style={{ aspectRatio: ratio(run) }}>{image.status === 'failed' && <Icon name="x" size={18} />}</span>}
       <Making status={image.status} />
     </button>
   );
 }
 
-function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNote, onPreview }) {
+function Large({ run, image, project, runs, busy, onEdit, onAgain, onUpscale, onBack, onNote, onPreview }) {
   // What was written and drawn here is kept with the project, also after it was sent.
   const { text: change = '', ink = '', media = [] } = noteOn(project, image.id);
   const setChange = (text) => onNote(image.id, { text });
@@ -170,14 +171,15 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
         {shape && (drawing || ink) && <Marks ink={ink} height={shape} on={drawing} onInk={(to) => marks.set({ ink: to })} />}
         {image.status === 'working' && <div style={{ aspectRatio: ratio(run) }} />}
         {image.status === 'failed' && <div style={{ aspectRatio: ratio(run) }}><p role="alert">{image.error}{image.out && <><small>Nothing was lost. Add credits, then try again.</small><Refill account={image.out} /></>}</p></div>}
-        <Making status={image.status}><p role="status">{video ? 'Making your video… This takes a minute or more' : 'Making your image…'}</p></Making>
+        <Making status={image.status}><p role="status">{video ? 'Making your video… This takes a minute or more' : run.upscaledFrom ? UPSCALE_WAIT : 'Making your image…'}</p></Making>
         {image.status === 'done' && (
           <>
-            {version > 1 && <b>Version {version}</b>}
+            {version > 1 && <b>Version {version}{run.upscaledFrom && ' · 4K'}</b>}
             {!video && <div className="draw">
               <button type="button" className="round" aria-label="Draw on the image" title="Draw where it should change" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}><Icon name="pencil" size={17} /></button>
               {(drawing || ink) && <StepButtons steps={marks} />}
             </div>}
+            {!video && !drawing && run.size !== '4K' && <button type="button" className="round upscale" disabled={busy} title="Makes it larger and sharper, up to 4K. Free, and the picture stays the same" onClick={async () => setProblem((await onUpscale(image.id)) ?? '')}>Upscale</button>}
             {(!video || image.poster) && <SaveButton box={{ name: 'Added Image', images: [asInput(run, image)] }} size={17} />}
             <a className="round" href={image.url} download={nameOf(project, runs, image)} aria-label="Download"><Icon name="download" size={17} /></a>
           </>
@@ -188,7 +190,7 @@ function Large({ run, image, project, runs, busy, onEdit, onAgain, onBack, onNot
         {run.references.slice(0, 4).map((r) => <img key={r.id} src={r.thumbUrl} alt="" />)}
         <i />
         {run.boxes && <button type="button" className="quiet" title="Puts the canvas back as it was for this image" onClick={() => onBack(run)}>Use These Inputs</button>}
-        <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new result" onClick={async () => setProblem((await onAgain(run, 1)) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>
+        {(!run.upscaledFrom || image.status === 'failed') && <button type="button" className="quiet" disabled={busy} title="Same inputs and settings, new result" onClick={async () => setProblem((await (run.upscaledFrom ? onUpscale(run.parent) : onAgain(run, 1))) ?? '')}>{image.status === 'failed' ? 'Try Again' : 'Make Another'}</button>}
       </div>
       {run.missing > 0 && <small>{run.missing} of {run.references.length} references could not be read and were left out.</small>}
       {problem && <small className="problem" role="alert">{problem}</small>}
@@ -249,7 +251,7 @@ function Marks({ ink, height, on, onInk }) {
 export function asInput(run, image) {
   const film = isVideo(run) && { video: image.url, duration: run.seconds, from: 0 };
   const still = film ? image.poster : image.url;
-  return { ...film, id: `made:${image.id}`, title: run.note || (film ? 'Generated video' : 'Generated image'), thumbUrl: still, imageUrl: still, pageUrl: '', source: 'Made here', artist: null, license: null, width: null, height: null };
+  return { ...film, id: `made:${image.id}`, title: run.note || (film ? 'Generated video' : 'Generated image'), thumbUrl: image.thumb ?? still, imageUrl: still, pageUrl: '', source: 'Made here', artist: null, license: null, width: null, height: null };
 }
 
 /** The notes that led to this version, the first one first. */

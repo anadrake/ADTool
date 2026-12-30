@@ -31,6 +31,8 @@ export const connectModel = (id, key) => ask(`/api/models/${id}`, json('POST', {
 
 export const listRuns = (projectId) => ask(`/api/runs/${projectId}`);
 export const startRun = (projectId, request) => ask(`/api/runs/${projectId}`, json('POST', request));
+/** Makes a finished image larger and sharper, for free. The answer is a run like any other. */
+export const startUpscale = (projectId, image) => ask(`/api/runs/${projectId}`, json('POST', { upscale: image }));
 export const savePoster = (projectId, image, poster) => ask(`/api/runs/${projectId}`, json('PUT', { image, poster }));
 export const getUsage = () => ask('/api/usage');
 /** Says what is left at a paid service, in dollars. */

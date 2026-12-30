@@ -9,6 +9,7 @@ import { addSamples } from '../src/samples.js';
 import { hasWebSearch } from '../src/search/index.js';
 import { openLook } from '../src/similar/look.js';
 import { openSite, readAll } from '../src/site.js';
+import { openUpscaler } from '../src/upscale/index.js';
 
 const SCHEME = 'adtool';
 const HOME = `${SCHEME}://app/`;
@@ -38,7 +39,7 @@ else {
 
 async function start() {
   if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
-  tool = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
+  tool = openApp({ folder: DATA, envFile: ENV_FILE, look: openLook(DATA), upscaler: openUpscaler(), pinterest: openPinterest(DATA, { links: hasWebSearch }) });
   await addSamples(DATA, tool).catch((err) => console.error('The sample projects could not be added:', err.message));
 
   const respond = openSite(tool, { desktop: true });

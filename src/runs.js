@@ -11,12 +11,13 @@ export const SHAPES = ['1:1', '3:4', '4:3', '9:16', '16:9'];
 export const VIDEO_COUNTS = [1, 2, 4];
 export const SIZES = ['1K', '2K', '4K'];
 const LONGEST_PROMPT = 8000;
+const LARGEST_FILE = 60_000_000;
 
 /**
  * Makes images and videos, keeps them with the recipe that made them, and tracks what is spent and what is left.
  * The work happens here and not in the page, so closing the page never loses an image that was paid for.
  */
-export function openRuns(folder, store, models, { env = process.env, fetch = globalThis.fetch, now = () => new Date() } = {}) {
+export function openRuns(folder, store, models, { env = process.env, fetch = globalThis.fetch, now = () => new Date(), upscaler = null } = {}) {
   const runsFolder = join(folder, 'runs');
   const usagePath = join(folder, 'usage.json');
   const projects = new Map(); // project id: promise of its runs, newest first
@@ -25,6 +26,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   let usage;
   const seen = new Map(); // account: what the service itself says, for those that do
   let working = 0;
+  let upscaling = Promise.resolve();
   let writing = Promise.resolve();
 
   // One write at a time, each beside the old copy and then swapped in.
@@ -180,14 +182,50 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
       ...(Array.isArray(boxes) && { boxes }),
       images: Array.from({ length: count }, () => ({ id: randomUUID(), status: 'working' })),
     };
+    return begin(projectId, runs, run, (save) => work({ run, model, key, save }));
+  }
+
+  async function begin(projectId, runs, run, job) {
     runs.unshift(run);
     const save = () => write(pathOf(projectId), runs);
     await save();
     working += 1;
-    run.done = work({ run, model, key, save }).finally(() => { working -= 1; });
+    run.done = job(save).finally(() => { working -= 1; });
     // The promise is for tests. It is left out of what is saved and sent.
     Object.defineProperty(run, 'done', { enumerable: false });
     return run;
+  }
+
+  /** Makes a finished image larger and sharper, without a service and for free. It becomes a new version of that image. */
+  async function upscale(projectId, imageId) {
+    const runs = await list(projectId);
+    const from = runs.find((r) => r.images.some((i) => i.id === imageId));
+    const source = from?.images.find((i) => i.id === imageId);
+    if (source?.status !== 'done') throw new SearchError('Not found', 404);
+    if (from.kind === 'video') throw new SearchError('Only images can be upscaled', 400);
+    if (from.size === '4K') throw new SearchError('This image is 4K already', 400);
+    const image = { id: randomUUID(), status: 'working' };
+    const run = {
+      id: randomUUID(), createdAt: now().getTime(), model: from.model, prompt: from.prompt, note: 'Upscaled to 4K', shape: from.shape, size: '4K',
+      upscaledFrom: from.size, // Changes to this image are made in that size again.
+      references: [], parent: imageId, images: [image],
+    };
+    return begin(projectId, runs, run, async (save) => {
+      // One at a time, because each uses the whole computer.
+      upscaling = upscaling.then(async () => {
+        try {
+          const picture = await loadReference({ imageUrl: source.url, thumbUrl: source.url }, store, { fetch, maxBytes: LARGEST_FILE, byAddress: false });
+          if (!picture) throw new SearchError('The image to upscale could not be read');
+          const { url } = await store.addFile(await upscaler(picture.bytes));
+          Object.assign(image, { status: 'done', url, thumb: source.url, cost: 0 });
+        } catch (err) {
+          if (!(err instanceof SearchError)) console.error(err);
+          Object.assign(image, { status: 'failed', error: err instanceof SearchError ? err.message : 'Something went wrong' });
+        }
+        await save().catch((err) => console.error(err));
+      });
+      await upscaling;
+    });
   }
 
   async function work({ run, model, key, save }) {
@@ -227,7 +265,7 @@ export function openRuns(folder, store, models, { env = process.env, fetch = glo
   /** Whether images are being made right now. */
   const isWorking = () => working > 0;
 
-  return { list, setPoster, copy, bringBack, start, charge, getUsage, setCredit, isWorking };
+  return { list, setPoster, copy, bringBack, start, upscale, charge, getUsage, setCredit, isWorking };
 }
 
 function checkVideo(model, { count, shape, size, seconds, references, parent }) {
