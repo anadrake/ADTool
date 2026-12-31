@@ -15,4 +15,6 @@ test('the big letters break into lines that fill the box', () => {
   assert.ok(long.length <= 4);
   assert.ok(long.map((l) => l.line).join(' ').length <= 70);
   assert.ok(Math.abs(long.at(-1).y - 571) < 1); // the last line stands at the bottom
+  const comma = linesOf('a red fox,').at(-1);
+  assert.ok(comma.y + comma.size * 0.125 < 584); // and a comma isn't cut off
 });

@@ -6,15 +6,16 @@
 [data-look=dark] .start.letters { --page: #17151d; --sky: var(--page); }
 /* The letters give way when the window is low, so the title and the text box always fit. */
 .start.letters { --wide: min(85.7vw, 1640px); --high: clamp(190px, 39.5vw, 100vh - 290px); }
-.letters main { width: var(--wide); padding-top: calc(var(--high) * .926 + 33px); }
-.letters h1 { margin-bottom: 42px; }
+.letters main { width: var(--wide); padding-top: calc(var(--high) * .926 + 21px); }
+.letters h1 { margin-bottom: 32px; }
 .huge { position: absolute; top: calc(var(--high) * -.074); left: 50%; width: var(--wide); height: var(--high); margin-left: calc(var(--wide) / -2); pointer-events: none; user-select: none; }
-.huge > span { position: absolute; inset: 0; overflow: hidden; }
+/* Round letters reach a little below their line, so the film and its cover do too. */
+.huge > span { position: absolute; inset: 0 0 -2.46%; overflow: hidden; }
 .huge > span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #6300ff, #ff005166); opacity: .64; }
 .huge video { width: 100%; height: 100%; object-fit: cover; scale: 1.07; will-change: translate; }
 .huge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--page); font-family: 'Anton', sans-serif; }
 .huge mask text { fill: #000; }
-.huge b { position: absolute; inset: -14px; background: var(--page); opacity: 0; }
+.huge b { position: absolute; inset: -14px -14px calc(-2.46% - 14px); background: var(--page); opacity: 0; }
 .start.first.letters .huge b { animation: uncover 1.1s cubic-bezier(.3, .6, .2, 1) backwards; }
 @keyframes uncover { from { opacity: 1; } }
 
@@ -34,15 +35,15 @@
 .field .words.old { left: 0; right: 0; }
 
 /* Projects and Library sit beside the title of the projects, because the letters take the corner. */
-.letters .rest section { position: relative; margin-top: 62px; }
+.letters .rest section { position: relative; margin-top: 42px; }
 .letters .rest section:not([data-opened]) { min-height: 38px; }
 .letters .rest .links { position: absolute; top: -5px; right: 0; z-index: 2; }
-.letters .rest section > h2 { margin-bottom: 21px; }
+.letters .rest section > h2 { margin-bottom: 24px; }
 .letters .rest > .links { top: auto; }
 
 @media (max-width: 700px) {
   .start.letters { --wide: calc(100vw - 32px); --high: clamp(190px, 74vw, 100vh - 400px); }
-  .letters h1 { margin-bottom: 24px; font-size: 38px; line-height: 44px; }
+  .letters h1 { margin-bottom: 20px; font-size: 38px; line-height: 44px; }
   .letters .bar, .letters .bar[data-roomy] { height: 124px; margin-bottom: 0; border-radius: 32px; }
   .letters .bar form, .letters .bar[data-roomy] form { flex-wrap: wrap; align-content: space-between; gap: 6px 8px; padding: 12px; }
   .modes { flex: 1 0 100%; }

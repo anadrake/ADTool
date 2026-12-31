@@ -9,6 +9,9 @@ const HIGH = 569;
 const GAP = 20; // between lines
 const CAPS = 0.862; // how high Anton's capitals are for their font size
 const LONGEST = 70;
+const DIP = 14; // how far the film reaches below the last line, for round letters
+/** What hangs lower than that, for its font size: a comma, the tail of a Q. */
+const HANGS = [[/[ÇŞŢĄĘĮ]/, 0.32], [/_/, 0.19], [/[,;]/, 0.125], [/[Q()[\]{}]/, 0.095], [/[@$|]/, 0.08]];
 
 /** Breaks words into up to four lines and gives each its size: shorter lines are taller, and all are as wide as the box. */
 export function linesOf(text) {
@@ -23,9 +26,13 @@ export function linesOf(text) {
   }
   const shares = lines.map((line) => (1 / Math.max(3, line.length)) ** 0.45);
   const all = shares.reduce((a, b) => a + b, 0);
+  // Something hanging from the last line makes all of it a little smaller, so it isn't cut off.
+  const hangs = HANGS.find(([what]) => what.test(lines.at(-1)))?.[1] ?? 0;
+  const room = HIGH - GAP * (lines.length - 1);
+  const tall = Math.min(room, (room + DIP - 2) / (1 + (hangs * shares.at(-1)) / all / CAPS));
   let y = 2;
   return lines.map((line, i) => {
-    const height = ((HIGH - GAP * (lines.length - 1)) * shares[i]) / all;
+    const height = (tall * shares[i]) / all;
     const at = { line, y: y + height, size: height / CAPS };
     y += height + GAP;
     return at;
@@ -110,11 +117,11 @@ export function Letters({ way, text }) {
       <span><video ref={film} src={waves} poster={poster} muted loop playsInline preload="auto" /></span>
       {/* The page's color with the letters cut out. It reaches past the film on every side, or a thin line of it would show. */}
       <svg viewBox={`0 0 ${WIDE} ${HIGH}`} preserveAspectRatio="none">
-        <mask id="huge-letters" maskUnits="userSpaceOnUse" x="-14" y="-14" width={WIDE + 28} height={HIGH + 28}>
-          <rect x="-14" y="-14" width={WIDE + 28} height={HIGH + 28} fill="#fff" />
+        <mask id="huge-letters" maskUnits="userSpaceOnUse" x="-14" y="-14" width={WIDE + 28} height={HIGH + DIP + 28}>
+          <rect x="-14" y="-14" width={WIDE + 28} height={HIGH + DIP + 28} fill="#fff" />
           {linesOf(shown.says).map(({ line, y, size }, i) => <text key={i} x="5" y={y} fontSize={size} textLength={WIDE - 13} lengthAdjust="spacingAndGlyphs">{line}</text>)}
         </mask>
-        <rect x="-14" y="-14" width={WIDE + 28} height={HIGH + 28} mask="url(#huge-letters)" />
+        <rect x="-14" y="-14" width={WIDE + 28} height={HIGH + DIP + 28} mask="url(#huge-letters)" />
       </svg>
       <b ref={lid} />
     </div>
