@@ -6,8 +6,9 @@ import { Presence, Thumb } from './motion.jsx';
 import { Icon, useDismiss } from './ui.jsx';
 
 const LOOKS = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']];
+const INTROS = [['default', 'Default'], ['letters', 'Big Letters']];
 
-export function Settings({ look, onLook, open, onOpen, models, onModels, usage, onUsage }) {
+export function Settings({ look, onLook, intro, onIntro, open, onOpen, models, onModels, usage, onUsage }) {
   const box = useDismiss(open, () => onOpen(false));
   // What is left can change outside the app, so it is looked up whenever Settings opens.
   const [searches, setSearches] = useState({});
@@ -45,6 +46,11 @@ export function Settings({ look, onLook, open, onOpen, models, onModels, usage, 
             {LOOKS.map(([id, label, icon]) => (
               <button key={id} type="button" aria-pressed={look === id} onClick={() => onLook(id)}><Icon name={icon} weight={2} />{label}</button>
             ))}
+          </div>
+          <h3>Fun</h3>
+          <div className="looks" role="group" aria-label="Start page">
+            <Thumb />
+            {INTROS.map(([id, label]) => <button key={id} type="button" aria-pressed={intro === id} title={`The ${label.toLowerCase()} start page`} onClick={() => intro !== id && onIntro(id)}>{label}</button>)}
           </div>
           <h3>Models</h3>
           {list('image')}

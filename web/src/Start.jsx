@@ -2,8 +2,9 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addFiles, copyProject, deleteProject, listProjects, restoreProject } from './api.js';
 import { moveBackground } from './background.js';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
+import { Letters } from './Letters.jsx';
 import { LibraryContext, Shelves } from './Library.jsx';
-import { isCalm, Presence, useGlide } from './motion.jsx';
+import { isCalm, Presence, Thumb, useGlide } from './motion.jsx';
 import { isFilm } from './project.js';
 import { fitting, mediaFor } from './video.js';
 import { hide, Icon, RemoveButton, useDismiss, useFirst, when } from './ui.jsx';
@@ -15,12 +16,14 @@ const WAYS = [
 ];
 const PAGE = 60; // projects shown before See More
 
-export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
+/** intro: 'default', or 'letters' for the page with the huge letters. That one has no Blank, and its tabs are in the text box. */
+export function Start({ look, intro, error, onBegin: start, onOpen, onDelete }) {
   const [make, setMake] = useState('image');
   const video = make === 'video';
   const media = video ? 'images or videos' : 'images';
   const onBegin = (how) => start({ make, ...how });
-  const [way, setWay] = useState('search');
+  const big = intro === 'letters';
+  const [way, setWay] = useState(big ? 'prompt' : 'search');
   const [before, setBefore] = useState(''); // the way that was open until now, so its word can leave
   const [text, setText] = useState('');
   const [taken, setImages] = useState([]); // added to the prompt
@@ -50,6 +53,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
   const [fresh, setFresh] = useState(0); // counts up for a new canvas, after the computer took the graphics away
   const tries = useRef(0);
   useEffect(() => {
+    if (big) return undefined;
     let again;
     const retry = () => { again = setTimeout(() => setFresh((n) => n + 1), Math.min(30_000, 400 * 2 ** tries.current++)); };
     const stop = moveBackground(canvas.current, look, retry);
@@ -60,7 +64,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
       clearTimeout(calm);
       stop?.();
     };
-  }, [look, fresh]);
+  }, [look, fresh, big]);
   useEffect(() => {
     listProjects().then(setProjects, (err) => setProblem(err.message));
   }, []);
@@ -141,24 +145,62 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
     requestAnimationFrame(() => page.current.scrollTo({ top: page.current.scrollTop + list.current.getBoundingClientRect().top - 74, behavior: isCalm() ? 'auto' : 'smooth' }));
   }
 
+  const words = way !== 'blank' && (
+    <div key={way} className="words">
+      {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
+        <>
+          <button type="button" className="round by-image" aria-label={`Add ${media}`} title={`Add ${media} to your prompt, or drop them here`} onClick={() => files.current.click()}><Icon name="plus" size={20} weight={2} /></button>
+          <input ref={files} type="file" hidden accept={mediaFor(make)} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+          {(images.length > 0 || adding > 0) && (
+            <ul className="taken" aria-label="Added to your prompt">
+              {images.map((image) => (
+                <li key={image.id}>
+                  <img src={image.thumbUrl} alt={image.title} title={image.title} />
+                  <RemoveButton label={`Remove ${image.title}`} size={9} onClick={() => setImages((now) => now.filter((i) => i.id !== image.id))} />
+                </li>
+              ))}
+              {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
+            </ul>
+          )}
+        </>
+      )}
+      <input
+        ref={input} autoFocus value={text}
+        aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
+        placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
+        onChange={(e) => { setText(e.target.value); setRoomy(true); }}
+      />
+    </div>
+  );
+  const links = (
+    <nav className="links" aria-label="Your work" inert={choosing}>
+      {projects.length > 0 && <button type="button" onClick={() => show('')}>Projects</button>}
+      {saved && <button type="button" onClick={() => show('all')}>Library</button>}
+    </nav>
+  );
+
   return (
-    <div className={`start ${first ? 'first' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
-      <canvas key={`${look} ${fresh}`} ref={canvas} aria-hidden="true" width="1440" height="900" />
+    <div className={`start ${first ? 'first' : ''} ${big ? 'letters' : ''}`} ref={page} onDragOver={(e) => e.preventDefault()} onDrop={take}>
+      {big ? <Letters way={way} text={text} /> : <canvas key={`${look} ${fresh}`} ref={canvas} aria-hidden="true" width="1440" height="900" />}
       <main>
         <h1>I want to make <MakePicker make={make} onMake={setMake} open={choosing} onOpen={setChoosing} /></h1>
         <div className="rest" inert={choosing}>
-          <div className="behind" aria-hidden="true">
-            {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
-          </div>
-          <div className="ways" role="group" aria-label="Start with">
-            {WAYS.map((w) => (
-              <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
-                <Icon name={w.icon} size={22} weight={2} />
-                <b>{w.label}</b>
-                <span>{video && w.id === 'prompt' ? 'Describe a video' : w.hint}</span>
-              </button>
-            ))}
-          </div>
+          {!big && (
+            <>
+              <div className="behind" aria-hidden="true">
+                {WAYS.map((w) => <b key={w.id} className={w.id === way ? 'on' : w.id === before ? 'out' : ''}>{w.word}</b>)}
+              </div>
+              <div className="ways" role="group" aria-label="Start with">
+                {WAYS.map((w) => (
+                  <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}>
+                    <Icon name={w.icon} size={22} weight={2} />
+                    <b>{w.label}</b>
+                    <span>{video && w.id === 'prompt' ? 'Describe a video' : w.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {/* The bar stays while its words slide the way you moved. For Blank it closes around its button. */}
           <div
             className="bar" ref={bar} data-blank={way === 'blank' ? '' : undefined} data-over={over && way !== 'blank' ? '' : undefined} data-roomy={roomy ? '' : undefined}
@@ -167,38 +209,22 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
           >
             <i className="bar-glass" />
             <form onSubmit={submit} onPaste={take}>
-              {way !== 'blank' && (
-                <div key={way} className="words">
-                  {way === 'search' ? <ImageSearchButton onClick={() => setByImage({})} /> : (
-                    <>
-                      <button type="button" className="round by-image" aria-label={`Add ${media}`} title={`Add ${media} to your prompt, or drop them here`} onClick={() => files.current.click()}><Icon name="plus" size={20} weight={2} /></button>
-                      <input ref={files} type="file" hidden accept={mediaFor(make)} multiple onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
-                      {(images.length > 0 || adding > 0) && (
-                        <ul className="taken" aria-label="Added to your prompt">
-                          {images.map((image) => (
-                            <li key={image.id}>
-                              <img src={image.thumbUrl} alt={image.title} title={image.title} />
-                              <RemoveButton label={`Remove ${image.title}`} size={9} onClick={() => setImages((now) => now.filter((i) => i.id !== image.id))} />
-                            </li>
-                          ))}
-                          {Array.from({ length: adding }, (_, i) => <li key={i} className="coming" />)}
-                        </ul>
-                      )}
-                    </>
-                  )}
-                  <input
-                    ref={input} autoFocus value={text}
-                    aria-label={way === 'search' ? 'Search for references' : 'Prompt'}
-                    placeholder={over ? (way === 'search' ? 'Drop an image to search with it' : `Drop ${media} to add them`) : way === 'search' ? `Find reference ${video ? 'videos' : 'images'} to describe your idea` : images.length ? 'Describe what to make with them' : `Describe the ${make} you see in your head`}
-                    onChange={(e) => { setText(e.target.value); setRoomy(true); }}
-                  />
-                </div>
+              {big && (
+                <>
+                  <div className="modes" role="group" aria-label="Start with">
+                    <Thumb />
+                    {WAYS.slice(0, 2).map((w) => <button key={w.id} type="button" aria-pressed={way === w.id} onClick={() => choose(w.id)}><Icon name={w.icon} size={18} weight={2} /><b>{w.label}</b></button>)}
+                  </div>
+                  <i className="line" />
+                </>
               )}
+              {big ? <div className="field">{words}</div> : words}
               <button className="accent"><span key={way}>{way === 'blank' ? 'Let’s Go' : way === 'search' ? 'Search' : 'Start'}</span></button>
             </form>
           </div>
           {(problem || error) && <p className="problem" role="alert">{problem || error}</p>}
           <section ref={list} data-opened={opened ? '' : undefined} data-swapped={swapped ? '' : undefined}>
+            {big && links}
             {shelf ? (
               <>
                 <h2>Library</h2>
@@ -216,10 +242,7 @@ export function Start({ look, error, onBegin: start, onOpen, onDelete }) {
           </section>
         </div>
       </main>
-      <nav className="links" aria-label="Your work" inert={choosing}>
-        {projects.length > 0 && <button type="button" onClick={() => show('')}>Projects</button>}
-        {saved && <button type="button" onClick={() => show('all')}>Library</button>}
-      </nav>
+      {!big && links}
       {deleted && <p key={deleted.id} className="toast gone" role="status" onAnimationEnd={(e) => e.animationName === 'fade-away' && setDeleted(null)}>Deleted {deleted.name}<button type="button" onClick={bringBack}>Undo</button></p>}
       <Presence when={Boolean(byImage)}>
         <ImageSearch
@@ -261,7 +284,9 @@ function useSlide(picked) {
     old.classList.add('old');
     old.inert = true;
     old.ariaHidden = 'true';
-    accent.before(old);
+    const field = box.current.querySelector('.field');
+    if (field) field.append(old);
+    else accent.before(old);
     slide(old, [{ translate: '0 0', opacity: 1 }, { translate: `${way * -150}px 0`, opacity: 0 }], 380, 0, { fill: 'both' }).finished.then(() => old.remove(), () => {});
   }, [picked]);
   return [box, leaving];

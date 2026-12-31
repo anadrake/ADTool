@@ -86,6 +86,8 @@ Pictures from the web usually belong to someone, and the app can't tell you whic
 
 Start screen (a prompt with your own images, a search in words or by an image you drop on it, or an empty canvas), searches, canvas, generating, editing, and connecting services under Settings. Everything on the canvas is used: press Generate, and ask for changes in words under a finished image. **More Like This** on a search image finds museum works in the same style: Google writes search words for the image, on your Nano Banana key, and this computer sorts what the museums return by look. The first use downloads about 120 MB into `data/models`.
 
+Under **Fun** in Settings you can choose another start page, **Big Letters**. Huge letters with a video inside them say what you type.
+
 ## Pinterest in the Library
 
 The Library has a Pinterest tab in the version that runs on your own computer. Connect your account there to see all your boards and pins, and click or drag pins onto the canvas. You need a Pinterest business account and your own Pinterest app from developers.pinterest.com, with `http://localhost:4318/` as its redirect link. The app ID, secret key and sign-in stay on your computer in `data/pinterest.json`, and are not in backups. Boards and pins are asked for each time and not kept, except the pins you put on a canvas.
@@ -142,4 +144,4 @@ The app only calls `searchImages()` in `src/search/index.js` and only sees one r
 
 ## Fonts and images
 
-Gloock and Familjen Grotesk are used under the SIL Open Font License (`web/src/familjen-LICENSE.txt`). The museum images in the sample projects are in the public domain or CC0, and the sample results were made with Nano Banana.
+Gloock, Familjen Grotesk and Anton are used under the SIL Open Font License (`web/src/familjen-LICENSE.txt`, `web/src/letters/anton-LICENSE.txt`). The video inside the big letters is the author's own. The museum images in the sample projects are in the public domain or CC0, and the sample results were made with Nano Banana.

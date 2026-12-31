@@ -10,6 +10,7 @@ import { Workspace } from './Workspace.jsx';
 
 const TABS = 'adtool-tabs';
 const LOOK = 'adtool-look';
+const INTRO = 'adtool-intro';
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 const BASE = import.meta.env.BASE_URL; // '/', except in the online version
 const idFromAddress = () => location.pathname.slice(BASE.length - 1).match(/^\/p\/([\w-]+)$/)?.[1];
@@ -24,6 +25,11 @@ export function App() {
   const [tabs, setTabs] = useState(() => JSON.parse(localStorage.getItem(TABS)) ?? []); // { id, name, picture }
 
   const [look, setLook] = useLook();
+  const [intro, setIntro] = useState(() => (localStorage.getItem(INTRO) === 'letters' ? 'letters' : 'default'));
+  const pickIntro = (id) => {
+    localStorage.setItem(INTRO, id);
+    changeScreen(() => setIntro(id));
+  };
   const library = useLibrary();
 
   useEffect(() => localStorage.setItem(TABS, JSON.stringify(tabs)), [tabs]);
@@ -99,9 +105,9 @@ export function App() {
         {project ? (
           <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} onOpenProject={(id) => visit(`p/${id}`)} onHome={() => visit('')} />
         ) : !arriving && (
-          <Start look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
+          <Start key={intro} intro={intro} look={look} error={error} onBegin={begin} onOpen={(id) => visit(`p/${id}`)} onDelete={dropTab} />
         )}
-        <Settings look={look} onLook={setLook} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
+        <Settings look={look} onLook={setLook} intro={intro} onIntro={pickIntro} open={settings} onOpen={setSettings} models={models} onModels={setModels} usage={usage} onUsage={setUsage} />
       </div>
     </LibraryContext>
   );

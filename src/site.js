@@ -4,7 +4,7 @@ import { hasWebSearch, SearchError } from './search/index.js';
 
 const APP = new URL('../dist/', import.meta.url);
 const SEARCH_TEST = new URL('../public/index.html', import.meta.url);
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 const FOREVER = { 'Cache-Control': 'max-age=31536000, immutable' };
 
 /**
@@ -26,7 +26,7 @@ export function openSite({ answer, store, backup }, { desktop = false } = {}) {
     if (area === 'assets' && /^[\w.-]+$/.test(name) && TYPES[extname(name)]) {
       const body = await readFile(new URL(`assets/${name}`, APP)).catch(() => null);
       if (!body) return json(404, { error: 'Not found' });
-      return { status: 200, headers: { 'Content-Type': TYPES[extname(name)], ...FOREVER }, body };
+      return part(body, { 'Content-Type': TYPES[extname(name)], ...FOREVER }, range);
     }
     if (area === 'files') {
       const { type, bytes } = await store.readFile(name);
