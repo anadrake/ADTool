@@ -4,7 +4,7 @@ Find references, collect them on a canvas and make images from them. Use it onli
 
 **[Open it online](https://anadrake.github.io/ADTool/)**. It searches museums and film archives live. To make images and videos, add your own key in Settings. There is no server: keys, projects and pictures are kept only in your browser, and each key goes only to the service it belongs to.
 
-This version searches museums, and two film archives for videos (the Internet Archive and Wikimedia Commons). It shows only works that are marked public domain or CC0. Pinterest, Google Images, Instagram and Behance are greyed out. You can add images and videos from your own computer, and you make new ones with your own key.
+This version searches museums, and two film archives for videos (the Internet Archive and Wikimedia Commons). It shows only works that are marked public domain or CC0. Pinterest, Google Images, Instagram and Behance are greyed out online. In a copy on your own computer you can [turn them on](#turn-on-google-image-search) with your own search key. You can add images and videos from your own computer, and you make new ones with your own key.
 
 ## Online or on your computer
 
@@ -23,8 +23,8 @@ Anyone who can use your browser profile can use the keys you save there, so don'
 
 Needs [Node](https://nodejs.org) 22 or newer.
 
-1. Download this code (green **Code** button, then **Download ZIP**, or `git clone`).
-2. In its folder, run `npm install`, then `npm start`.
+1. [Download the code](https://github.com/anadrake/ADTool/archive/refs/heads/main.zip) and unzip it, or run `git clone -b main https://github.com/anadrake/ADTool.git`.
+2. Open a terminal in its folder. Run `npm install`, then `npm start`.
 3. Open http://localhost:4317.
 4. Open Settings (top right) and add your own keys.
 
@@ -41,6 +41,38 @@ On a Mac you can double-click `Start AD Tool.command` instead of step 2. It clos
 The first start adds four sample projects made with museum images. Delete them whenever you like, they don't come back.
 
 Projects save themselves to `data/`, which git ignores along with `.env`.
+
+## Turn on Google image search
+
+A copy on your own computer can also search Google Images, Pinterest, Instagram and Behance. You need one setting and your own key from a search service. The online version can't do this.
+
+1. Set up the app as described above, and stop it if it is running (Control + C in its terminal).
+2. In the app's folder, run this once. It adds the line `WEB_SEARCH=on` to the file `.env`:
+
+   ```
+   node -e "fs.appendFileSync('.env', 'WEB_SEARCH=on\n')"
+   ```
+
+3. Get a key from one of these. Both have a free plan:
+
+   | Service | Free (December 2026) | What it turns on |
+   | --- | --- | --- |
+   | [Serper](https://serper.dev/api-keys) | 2,500 credits once. A search uses 4 for each web source | Image search in words. With a Google key as well, More Like This from the web |
+   | [SerpApi](https://serpapi.com/manage-api-key) | 250 searches a month. A search uses 1 for each web source | Image search in words, search by image, and videos from the web |
+
+   One is enough to start. With both, SerpApi goes first and Serper steps in when its searches run out.
+4. Run `npm start` and open http://localhost:4317. In Settings (top right), press **Add Key** next to the service and paste your key.
+5. Search for something. Above the results, open the menu that says **Museums, Pinterest** and choose **Google Images**.
+
+In the Mac app, quit it, run the line below, open it again and add your key in its Settings:
+
+```
+echo "WEB_SEARCH=on" >> ~/Library/"Application Support"/"AD Tool"/.env
+```
+
+To go back to museums only, remove the `WEB_SEARCH=on` line from `.env` and start the app again.
+
+Pictures from the web usually belong to someone, and the app can't tell you which are free to use. Open a picture's page and check before you publish or sell something made with it. Your key is also bound by the search service's own terms.
 
 ## As a Mac app
 
