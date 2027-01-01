@@ -29,7 +29,7 @@ const canMove = (image) => Boolean(image.video || image.clip);
 /** What a project makes: 'image' or 'video'. */
 export const makeOf = (p) => p.make ?? 'image';
 /** Switches what a project makes. A search that hasn't started yet goes along. */
-export const setMake = (p, make) => (isEmptySearch(searchOf(p)) ? setKind({ ...p, make }, make) : { ...p, make });
+export const setMake = (p, make) => (isEmptySearch(searchOf(p)) && !searchOf(p).palettes?.shown ? setKind({ ...p, make }, make) : { ...p, make });
 
 export function newProject(name = '') {
   const now = Date.now();
@@ -58,8 +58,12 @@ export function startSearch(p, start = {}) {
   return { ...p, searches: [search({ ...(kind && { kind }), sources: like ? defaultsFor(kind) : sources, ...start })] };
 }
 
+/** Looks for color palettes. The search for images waits behind it, as it was. Palettes have their own words, and a color family. */
+export const showPalettes = (p) => editSearch(p, searchOf(p).id, (s) => ({ palettes: { words: '', family: '', ...s.palettes, shown: true } }));
+const hidePalettes = (p) => (searchOf(p).palettes?.shown ? editSearch(p, searchOf(p).id, (s) => ({ palettes: { ...s.palettes, shown: false } })) : p);
+
 /** Looks for images or for videos, with the words that are there. */
-export const setKind = (p, kind) => ((searchOf(p).kind ?? 'image') === kind ? p : startSearch(p, { kind, query: searchOf(p).query, sources: defaultsFor(kind) }));
+export const setKind = (p, kind) => ((searchOf(p).kind ?? 'image') === kind ? hidePalettes(p) : startSearch(p, { kind, query: searchOf(p).query, sources: defaultsFor(kind) }));
 
 /** Runs the words now in the search box. The same words in other places keep filling the same group. */
 export function searchAgain(p) {
@@ -84,7 +88,7 @@ export const searchByImage = (p, image, match) => startSearch(p, { like: image, 
 
 /** Nothing on the canvas, and no search yet. */
 /** Nothing was typed, given or found. Folded, such a search isn't shown at all. */
-export const isEmptySearch = (s) => !s.query.trim() && !s.like && !hasRun(s);
+export const isEmptySearch = (s) => !s.query.trim() && !s.like && !hasRun(s) && !(s.palettes?.shown && (s.palettes.words.trim() || s.palettes.family));
 
 export function isBlank(p) {
   const { query, like } = searchOf(p);

@@ -94,6 +94,8 @@ The Library has a Pinterest tab in the version that runs on your own computer. C
 
 **More Like These** on a group finds images like all of its images together, and what you add joins that group.
 
+**Color palettes** have a search of their own: the drop next to Images and Videos in the Search panel. Type a color, a mood or a thing (olive, calm, dusk), or press a color dot. It looks through the 348 combinations of Sanzo Wada's *Dictionary of Color Combinations* on your own computer, so it is free and needs no key. Click one or drag it onto the canvas. The colors come from [mattdesl/dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT, `web/src/wada/LICENSE.txt`). The words it knows are at the top of `web/src/palettes.js`, where you can add more.
+
 **Library** keeps groups of images, prompts, palettes, sketches and results you saved with the bookmark, so you can drag them into any project. **Color** adds a palette of up to 8 colors, picked by hand, typed as codes or taken from the Library. The image model is told to use only those colors. **Sketch** adds a drawing to the canvas that the result follows loosely or closely. You can also draw on a finished image to show where it should change.
 
 Under a finished image, **Use These Inputs** puts the canvas back as it was when the image was made, and **Make Another** runs the same request once more. **Upscale** makes it larger and sharper, up to 4K, and leaves the picture as it is. That happens on your own computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), so it is free. **Export All** saves every finished image of the project as one zip.

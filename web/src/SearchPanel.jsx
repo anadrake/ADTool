@@ -4,11 +4,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { LIKE_COST, LIKE_HINT, SOURCES, sourcesFor, SPARE_COST } from './api.js';
 import { LIKE_WAIT } from './ask.js';
 import { Swatches } from './Palette.jsx';
+import { PaletteSearch } from './PaletteSearch.jsx';
 import { ImageSearch, ImageSearchButton } from './ImageSearch.jsx';
 import { isAlone } from './panels.js';
 import { fly, Presence, useGlide } from './motion.jsx';
+import { findPalettes } from './palettes.js';
 import { PanelButton } from './Panels.jsx';
-import { editSearch, hasRun, inUse, isAdded, isEdited, isFilm, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, setKind, startSearch, toggleImage, visible } from './project.js';
+import { editSearch, hasRun, inUse, isAdded, isEdited, isFilm, isGroup, isPalette, isSketch, nameOf, searchAgain, searchByImage, searchLike, searchOf, setKind, showPalettes, startSearch, toggleImage, visible } from './project.js';
 import { carry, Icon, Picture, RemoveButton, useDismiss, useFirst } from './ui.jsx';
 
 export function SearchPanel(props) {
@@ -30,7 +32,20 @@ export function SearchPanel(props) {
   );
 }
 
-function Search({ project, status, left, spare, credits, scale, box, canUndo, locked, change, update, onUndo, onRun, onConnect, onPreview, onScale }) {
+function Search(props) {
+  const { palettes, kind } = searchOf(props.project);
+  const kinds = <Kinds chosen={palettes?.shown ? 'palettes' : kind ?? 'image'} onChoose={(to) => props.change((p) => (to === 'palettes' ? showPalettes(p) : setKind(p, to)))} />;
+  return palettes?.shown ? <PaletteSearch {...props}>{kinds}</PaletteSearch> : <MediaSearch {...props}>{kinds}</MediaSearch>;
+}
+
+const KINDS = [['image', 'Images', 'image'], ['video', 'Videos', 'video'], ['palettes', 'Color Palettes', 'color']];
+const Kinds = ({ chosen, onChoose }) => (
+  <div className="kinds" role="group" aria-label="What to look for">
+    {KINDS.map(([kind, label, icon]) => <button key={kind} type="button" className="round" aria-label={label} title={label} aria-pressed={kind === chosen} onClick={() => kind !== chosen && onChoose(kind)}><Icon name={icon} size={17} /></button>)}
+  </div>
+);
+
+function MediaSearch({ project, status, left, spare, credits, scale, box, canUndo, locked, change, update, onUndo, onRun, onConnect, onPreview, onScale, children }) {
   const search = searchOf(project);
   const { id } = search;
   const images = visible(search);
@@ -73,9 +88,7 @@ function Search({ project, status, left, spare, credits, scale, box, canUndo, lo
         />
       </Presence>
       <div className="tools">
-        <div className="kinds" role="group" aria-label="What to look for">
-          {[['image', 'Images'], ['video', 'Videos']].map(([kind, label]) => <button key={kind} type="button" className="round" aria-label={label} title={label} aria-pressed={video === (kind === 'video')} onClick={() => change((p) => setKind(p, kind))}><Icon name={kind} size={17} /></button>)}
-        </div>
+        {children}
         <Sources kind={search.kind} like={Boolean(search.like)} spare={spare && !video} credits={credits} chosen={search.sources} onChange={(sources) => update((p) => editSearch(p, id, { sources }))} />
         {status.museums && <small role="status">Museums coming…</small>}
         {left !== null && (!spare || video) && <small className="left" title={video ? 'Google Videos, Pinterest, Instagram and TikTok each use one search. Film Archives and Pexels are free.' : 'Pinterest, Google Images, Instagram and Behance each use one search. Museums are free.'}>{left} <span>searches </span>left</small>}
@@ -180,6 +193,11 @@ const names = (sources) => new Intl.ListFormat('en').format(sources.map((s) => s
 
 const capital = (s) => s && s[0].toUpperCase() + s.slice(1);
 
+function foldedPalettes({ words, family }) {
+  const [first] = findPalettes(words, family);
+  return { name: capital(words.trim() || (family && `${family} palettes`) || 'palettes'), colors: first?.colors.map((c) => c.hex) ?? [] };
+}
+
 /** The search, folded beside a full width canvas. Clearing it puts the whole panel away, until Search in the Add menu brings it back. */
 function Rail({ search: now, panels, inert, onClear }) {
   // What was cleared still shows while the panel moves out.
@@ -187,15 +205,16 @@ function Rail({ search: now, panels, inert, onClear }) {
   if (panels.rail) last.current = now;
   const search = last.current;
   const pictures = visible(search).slice(0, 4);
+  const palettes = search.palettes?.shown && foldedPalettes(search.palettes);
   return (
     <nav className="strip-pane rail" aria-label="Search, folded" inert={inert}>
       <PanelButton panel="search" open={false} panels={panels} />
       <b>Search</b>
-      {(pictures.length > 0 || nameOf(search)) && (
+      {(pictures.length > 0 || nameOf(search) || palettes) && (
         <>
           <button type="button" className="folded" onClick={() => panels.toggle('search')}>
-            <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>
-            {capital(nameOf(search)) || 'Like your image'}
+            {palettes ? <Swatches colors={palettes.colors} /> : <span>{pictures.map((i) => <Picture key={i.id} image={i} />)}</span>}
+            {palettes ? palettes.name : capital(nameOf(search)) || 'Like your image'}
           </button>
           <RemoveButton label="Clear this search" size={13} onClick={onClear} />
         </>

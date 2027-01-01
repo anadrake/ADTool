@@ -466,6 +466,28 @@ section.canvas > header .round { width: 38px; height: 38px; }
 .swatches i { flex: 1; }
 .summary .swatches { gap: 0; width: 134px; height: 42px; }
 .summary .swatches i { width: auto; height: auto; border-radius: 0; background: none; }
+.folded .swatches { display: flex; gap: 0; }
+/* Searching palettes: the kinds, a dot for each color family, and the palettes with the names of their colors */
+.dots { display: flex; flex: 0 1 352px; min-width: 0; }
+.dots button { flex: 1; display: grid; place-items: center; min-width: 0; height: 34px; }
+.dots i { width: 20px; height: 20px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgb(9 7 13 / .1); transition: scale .38s var(--quick), box-shadow .38s var(--smooth); }
+.dots button:hover i { scale: 1.15; }
+.dots [aria-pressed=true] i { scale: .95; box-shadow: 0 0 0 2.5px var(--dot-gap), 0 0 0 5px currentColor; }
+[data-look=light] .dots { --dot-gap: #f1eff5; }
+[data-look=dark] .dots { --dot-gap: #26242c; }
+.palette-search .query { padding-left: 15px; }
+.palette-search .tools > small { flex: none; margin-left: auto; }
+.found-palettes { position: relative; display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 12px; }
+.found-palettes .tile { margin: 0; background: none; }
+.found-palettes .tile.new { animation-duration: .45s; }
+.found-palettes .swatches { height: 104px; border-radius: 12px; }
+.found-palettes .swatches i { flex: 1 1 0; transition: flex-grow .42s var(--smooth); }
+.found-palettes .swatches i:hover { flex-grow: 1.5; }
+.found-palettes .open { border-radius: 12px; }
+.found-palettes .add { pointer-events: none; }
+.found-palettes p { margin-top: 5px; padding: 0 2px; overflow: hidden; color: var(--quiet); font-size: 13.5px; line-height: 21px; text-overflow: ellipsis; white-space: nowrap; }
+.found-palettes b { color: var(--fg); font-weight: 600; }
+@container searches (max-width: 520px) { .palette-search .tools { flex-wrap: wrap; row-gap: 2px; } .palette-search .tools > small[role] { display: block; } .dots { order: 1; flex: 1 0 100%; } }
 .shelf .swatches { margin: 8px 8px 0; }
 .making-palette { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
 .making-palette .strips { height: 150px; border-radius: 12px; }
@@ -972,13 +994,13 @@ button:active:not(:disabled, .open, .folded, .ways button), a.round:active { sca
 :is(.accent:not(:disabled), .tile.added .add, .save[aria-pressed=true]) { --ink1: #09070d; --ink2: #4a1480; --over: rgb(255 255 255 / .24); --under-tint: var(--accent); }
 
 /* Everything that can be pressed, except pictures and the colors of a palette */
-:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent, .nav li, .choice):not(.open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), .ways b, .title b {
+:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent, .nav li, .choice):not(.open, .dots button, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), .ways b, .title b {
   background-image: linear-gradient(90deg, var(--ink-a), var(--ink-b), var(--ink-a)), linear-gradient(var(--tint), var(--tint)), var(--under-tint, linear-gradient(transparent, transparent)) !important;
   background-position: 0 0; background-size: 200% 100%, auto, auto; background-clip: text, border-box, border-box !important;
   animation: ink 5s linear infinite; animation-play-state: paused;
 }
 @keyframes ink { to { background-position: -200% 0, 0 0, 0 0; } }
-:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled, .open, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), :is(.ways button, .card):is(:hover, :focus-visible) b {
+:is(button, a.round, .strip label, .box label, .backup > *, .choose, .model a, .refill, .preview a, span.accent):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled, .open, .dots button, .small, .card, .ways button, .ready button, .strips button:not(.more-colors)), :is(.ways button, .card):is(:hover, :focus-visible) b {
   --ink-a: var(--ink1); --ink-b: var(--ink2); --tint: var(--over, var(--over-flat)); -webkit-text-fill-color: transparent; animation-play-state: running;
 }
 :is(button, a, label):is(:hover, :focus-visible, [aria-expanded=true]):not(:disabled) > svg { color: var(--ink2); }

@@ -184,13 +184,14 @@ export function useGrow() {
 }
 
 /**
- * Flies a picture from `img` to where the change puts it. `find` returns its new picture once that is there.
+ * Flies a picture, or the colors of a palette, from `img` to where the change puts it. `find` returns its new picture once that is there.
  * The copy follows its goal, so it lands well even when the canvas moves meanwhile.
  */
 export function fly(img, find) {
   const start = img?.getBoundingClientRect();
   if (!start?.width || isCalm()) return;
-  const copy = Object.assign(document.createElement('img'), { src: img.currentSrc || img.src, className: 'flying', alt: '' });
+  const copy = img.matches('img') ? Object.assign(document.createElement('img'), { src: img.currentSrc || img.src, alt: '' }) : img.cloneNode(true);
+  copy.classList.add('flying');
   const put = (r) => Object.assign(copy.style, { translate: `${r.x}px ${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
   put(start);
   let began = 0;
