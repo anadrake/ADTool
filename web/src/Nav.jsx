@@ -1,8 +1,8 @@
 import { useGlide } from './motion.jsx';
 import { hide, Icon } from './ui.jsx';
 
-/** The bar above an open project: Home, the open projects as tabs, and a new one. */
-export function Nav({ tabs, current, onOpen, onClose, onHome }) {
+/** The bar above an open project: Home, the open projects as tabs, and a plus for a new, empty one. */
+export function Nav({ tabs, current, onOpen, onNew, onClose, onHome }) {
   return (
     <nav className="nav" aria-label="Projects">
       <button type="button" className="round" aria-label="Home" title="Home, all your projects" onClick={onHome}><Icon name="home" size={17} weight={2} /></button>
@@ -17,7 +17,7 @@ export function Nav({ tabs, current, onOpen, onClose, onHome }) {
           </li>
         ))}
       </ul>
-      <button type="button" className="round" aria-label="New project" title="New project" onClick={onHome}><Icon name="plus" size={16} weight={2.4} /></button>
+      <button type="button" className="round" aria-label="New project" title="New project" onClick={onNew}><Icon name="plus" size={16} weight={2.4} /></button>
     </nav>
   );
 }

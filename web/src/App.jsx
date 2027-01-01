@@ -68,6 +68,7 @@ export function App() {
   }, [open]);
 
   /** Starts a project. It is named later, on the canvas. */
+  const beginning = useRef(false); // a double click starts one project, not two
   async function begin({ make, query, text, images, like, match, box }, name) {
     let p = newProject(name);
     if (make) p = setMake(p, make);
@@ -76,14 +77,18 @@ export function App() {
     if (text) p = addPrompt(p, text);
     if (images) p = addOwnImages(p, images);
     if (box) p = placeBox(p, box);
+    if (beginning.current) return undefined;
+    beginning.current = true;
     try {
       await api.saveProject(p);
     } catch (err) {
       return setError(err.message);
+    } finally {
+      beginning.current = false;
     }
     history.pushState(null, '', `${BASE}p/${p.id}`);
     setError('');
-    return changeScreen(() => setProject(p), 'open');
+    return changeScreen(() => setProject(p), here.current ? 'fade' : 'open');
   }
 
   const visit = (path) => {
@@ -101,7 +106,8 @@ export function App() {
   return (
     <LibraryContext value={library}>
       <div className="app" data-look={look}>
-        {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onClose={closeTab} onHome={() => visit('')} />}
+        {project && <Nav tabs={tabs} current={project.id} onOpen={(id) => visit(`p/${id}`)} onNew={() => begin({})} onClose={closeTab} onHome={() => visit('')} />}
+        {project && error && <p className="toast gone" role="alert" onAnimationEnd={(e) => e.animationName === 'fade-away' && setError('')}>{error}</p>}
         {project ? (
           <Workspace key={project.id} initial={project} models={models} usage={usage} onUsage={setUsage} onConnect={() => setSettings(true)} onTab={keepTab} onOpenProject={(id) => visit(`p/${id}`)} onHome={() => visit('')} />
         ) : !arriving && (
